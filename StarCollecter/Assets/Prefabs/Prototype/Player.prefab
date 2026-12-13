@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 8531028120680797153}
   m_Layer: 0
   m_Name: Player
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -217,8 +217,11 @@ MonoBehaviour:
     attackCooldown: 0
     invincibilityFrame: 0
     invincibilityState: 0
-    constantVelocity: {x: 1, y: 0}
-    dynamicVelocity: {x: 0, y: 0}
     velocityScale: {x: 3, y: 5}
+    friction: 0
+    stoppingDistance: 0.01
+  lockState: 0
+  horizontalSpeed: 3
+  verticalSpeed: 5
   stars: 0
   scores: 0

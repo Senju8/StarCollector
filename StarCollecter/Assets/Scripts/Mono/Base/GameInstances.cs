@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using Map;
+using UnityEngine;
 
 namespace Mono
 {
@@ -6,8 +7,13 @@ namespace Mono
     /// <para>STCのインスタンス置き場</para>
     /// <para>取得タイミングによってはnullになる可能性あり</para>
     /// </summary>
-    public static class STCInstance
+    public static class GameInstances
     {
+        /// <summary>
+        /// マップジェネレータ
+        /// </summary>
+        public static MapGenerator MapGenerator;
+
         /// <summary>
         /// プレイヤー
         /// </summary>

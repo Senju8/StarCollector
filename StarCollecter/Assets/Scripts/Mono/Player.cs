@@ -88,7 +88,7 @@ namespace Mono
         public new void Awake()
         {
             // インスタンス登録
-            STCInstance.Player = this;
+            GameInstances.Player = this;
 
             // 入力初期化
             STCUtil.Invoke<PlayerInput>(gameObject, input => moveAction = input.actions.FindActionMap("Player").FindAction("Move"));
@@ -110,19 +110,14 @@ namespace Mono
             }
 
             // 横移動
-            data.Velocity = new(HorizontalSpeed, data.Velocity.y);
+            SetVelocity(new(HorizontalSpeed, data.Velocity.y));
 
             // 縦移動
             if (!LockState && motionState > 0)
             {
-                Vector2 velocity = movement * new Vector2(0, VerticalSpeed);
+                AddVelocity(movement * new Vector2(0F, VerticalSpeed));
 
-                if (!CollidingState || Math.Abs(STCUtil.Angle(velocity, CollidingDirection)) > 45)
-                {
-                    data.Velocity += velocity;
-                }
-
-                motionState -= STCTimer.FixedDeltaTime;
+                motionState -= Time.fixedDeltaTime;
             }
 
             base.FixedUpdate();

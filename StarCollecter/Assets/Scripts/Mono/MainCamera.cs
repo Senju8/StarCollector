@@ -15,9 +15,6 @@ namespace Mono
         /// </summary>
         public const float VIB_ROT = 144F;
 
-        [Header("追従タイプ")]
-        [SerializeField] private FollowingType type = FollowingType.HorizontalFollowing;
-
         [Header("振動の強さ")]
         [SerializeField] private Vector2 vibrationScale = new(0.25F, 0.25F);
 
@@ -41,15 +38,6 @@ namespace Mono
 
         [Header("プレイヤー生存範囲")]
         [SerializeField] private float playerAppearingRange = 1.25F;
-
-        /// <summary>
-        /// 追従タイプ
-        /// </summary>
-        public FollowingType Type
-        {
-            get { return type; }
-            set { type = value; }
-        }
 
         /// <summary>
         /// 振動の強さ
@@ -161,6 +149,8 @@ namespace Mono
         /// </summary>
         public bool IsPlayerAppearing => isPlayerAppearing;
 
+        private FollowingType type = FollowingType.Following;
+
         private float vibrationFrame;
         private float vibrationStep;
 
@@ -177,7 +167,7 @@ namespace Mono
             basePos = transform.position;
 
             // インスタンス登録
-            STCInstance.MainCamera = this;
+            GameInstances.MainCamera = this;
 
             base.Awake();
         }
@@ -187,7 +177,7 @@ namespace Mono
             // 振動時間更新
             if (VibrationState)
             {
-                vibrationStep -= STCTimer.DeltaTime;
+                vibrationStep -= Time.deltaTime;
             }
 
             // 減速時間更新
@@ -197,7 +187,7 @@ namespace Mono
             }
             else
             {
-                SlowStep -= STCTimer.DeltaTime;
+                SlowStep -= Time.deltaTime;
             }
 
             base.Update();
@@ -206,9 +196,9 @@ namespace Mono
         public new void FixedUpdate()
         {
             // プレイヤー追従
-            if (STCInstance.Player != null)
+            if (GameInstances.Player != null)
             {
-                Player player = STCInstance.Player;
+                Player player = GameInstances.Player;
 
                 // プレイヤー生存チェック
                 STCUtil.Invoke<Camera>(gameObject, camera =>
@@ -222,9 +212,9 @@ namespace Mono
                 });
 
                 // 速度更新
-                data.Velocity = new(player.HorizontalSpeed, 0F);
+                SetVelocity(player.Data.Velocity);
 
-                SlowState = player.CollidingState && Math.Abs(STCUtil.Angle(new Vector2(1F, 0F), player.CollidingDirection)) <= 45;
+                SlowState = player.HorizontalCollidingState;
 
                 if (SlowState)
                 {
@@ -232,11 +222,11 @@ namespace Mono
                 }
 
                 // 位置更新
-                Vector2 velocity = data.EffectiveVelocity * STCTimer.FixedDeltaTime;
+                Vector2 velocity = data.EffectiveVelocity * Time.fixedDeltaTime;
 
                 Vector3 followingPos;
 
-                switch (Type)
+                switch (type)
                 {
                     case FollowingType.Following:
                         followingPos = new(player.transform.position.x, player.transform.position.y, basePos.z);
@@ -251,12 +241,12 @@ namespace Mono
 
                 Vector3 slowPos = basePos + new Vector3(velocity.x, velocity.y);
 
-                basePos = STCUtil.Lerp(STCUtil.SmoothStep(SlowLevel), followingPos, slowPos);
+                basePos = Vector3.Lerp(followingPos, slowPos, STCUtil.SmoothStep(SlowLevel));
             }
             else
             {
                 // 摩擦
-                data.Velocity *= Mathf.Pow(data.Friction, STCTimer.TimeScale);
+                data.Velocity *= Mathf.Pow(data.Friction, Time.timeScale);
                 data.VelocityScale = new(1, 1);
             }
 
@@ -265,19 +255,19 @@ namespace Mono
             // 振動
             if (VibrationState)
             {
-                float vibrationAngle = Time.time * STCTimer.TimeScale * VibrationSpeed;
+                float vibrationAngle = Time.time * VibrationSpeed;
                 float vibrationDelta = vibrationAngle % VIB_ROT;
                 Vector2 vibrationScale = VibrationScale * Mathf.Sin(VibrationLevel * Mathf.PI);
 
                 vibrationAngle -= vibrationDelta;
 
-                transform.position += STCUtil.Lerp(vibrationDelta / VIB_ROT, STCUtil.FromAngle(vibrationAngle) * vibrationScale, STCUtil.FromAngle(vibrationAngle + VIB_ROT) * vibrationScale);
+                transform.position += (Vector3)Vector2.Lerp(STCUtil.FromAngle(vibrationAngle) * vibrationScale, STCUtil.FromAngle(vibrationAngle + VIB_ROT) * vibrationScale, vibrationDelta / VIB_ROT);
             }
 
             // 手ブレ
             if (ShakeState)
             {
-                float shakeAngle = Time.time * STCTimer.TimeScale * ShakeSpeed * Mathf.Deg2Rad;
+                float shakeAngle = Time.time * ShakeSpeed * Mathf.Deg2Rad;
                 Vector2 shakeScale = ShakeScale;
 
                 transform.position += new Vector3(Mathf.Cos(shakeAngle) * shakeScale.x, Mathf.Sin(shakeAngle * 2F) * shakeScale.y, 0F);

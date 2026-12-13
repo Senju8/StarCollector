@@ -9,32 +9,43 @@ namespace Mono
     [Serializable]
     public class STCData
     {
+        [Header("タイプ名")]
+        [SerializeField] private string type = "Unknown";
+        
         [Header("HP")]
-        [SerializeField] private float hp = 2;
+        [SerializeField] private float hp = 2F;
 
         [Header("MP")]
         [SerializeField] private float mp;
 
         [Header("攻撃力")]
-        [SerializeField] private float attack = 1;
+        [SerializeField] private float attack = 1F;
 
         [Header("クールダウン（攻撃）")]
-        [SerializeField] private float attackCooldown = 1;
+        [SerializeField] private float attackCooldown = 1F;
 
         [Header("無敵時間")]
-        [SerializeField] private float invincibilityFrame = 1;
+        [SerializeField] private float invincibilityFrame = 1F;
 
         [Header("無敵状態")]
         [SerializeField] private bool invincibilityState;
 
         [Header("速度係数")]
-        [SerializeField] private Vector2 velocityScale = new(1, 1);
+        [SerializeField] private Vector2 velocityScale = new(1F, 1F);
 
         [Header("摩擦係数")]
         [SerializeField] private float friction;
 
+        [Header("反発係数")]
+        [SerializeField] private float restitution = 2F;
+
         [Header("静止距離")]
         [SerializeField] private float stoppingDistance = 0.01F;
+
+        /// <summary>
+        /// タイプ名
+        /// </summary>
+        public string Type => type;
 
         /// <summary>
         /// HP
@@ -117,6 +128,18 @@ namespace Mono
             set { friction = Math.Clamp(friction, 0, 1); }
         }
 
+        /// <summary>
+        /// 反発係数
+        /// </summary>
+        public float Restitution
+        {
+            get { return restitution; }
+            set { restitution = Math.Max(1, value); }
+        }
+
+        /// <summary>
+        /// 静止距離
+        /// </summary>
         public float StoppingDistance
         {
             get { return stoppingDistance; }

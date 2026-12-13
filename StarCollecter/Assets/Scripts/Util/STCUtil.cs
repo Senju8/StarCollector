@@ -9,28 +9,6 @@ namespace Util
     public static class STCUtil
     {
         /// <summary>
-        /// A、Bの内積
-        /// </summary>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <returns></returns>
-        public static float Dot(Vector2 a, Vector2 b)
-        {
-            return a.x * b.x + a.y * b.y;
-        }
-
-        /// <summary>
-        /// A、B間の角度
-        /// </summary>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <returns></returns>
-        public static float Angle(Vector2 a, Vector2 b)
-        {
-            return Mathf.Acos(Math.Clamp(Dot(a.normalized, b.normalized), -1, 1)) * Mathf.Rad2Deg;
-        }
-
-        /// <summary>
         /// 角度からベクトルを生成
         /// </summary>
         /// <param name="angle"></param>
@@ -43,25 +21,13 @@ namespace Util
         }
 
         /// <summary>
-        /// A、B間の距離
+        /// 各要素の絶対値を返す
         /// </summary>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
+        /// <param name="vector2"></param>
         /// <returns></returns>
-        public static float Distance(Vector3 a, Vector3 b)
+        public static Vector2 Abs(Vector2 vector2)
         {
-            return (b - a).magnitude;
-        }
-
-        /// <summary>
-        /// A、B間の距離の二乗
-        /// </summary>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <returns></returns>
-        public static float SqrDistance(Vector3 a, Vector3 b)
-        {
-            return (b - a).sqrMagnitude;
+            return new(Math.Abs(vector2.x), Math.Abs(vector2.y));
         }
 
         /// <summary>
@@ -76,30 +42,6 @@ namespace Util
             float length = d.magnitude;
 
             return length > 0F ? d / length : Vector2.zero;
-        }
-
-        /// <summary>
-        /// A、B間の線形補間
-        /// </summary>
-        /// <param name="step"></param>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <returns></returns>
-        public static float Lerp(float step, float a, float b)
-        {
-            return a + (b - a) * step;
-        }
-
-        /// <summary>
-        /// A、B間の線形補間
-        /// </summary>
-        /// <param name="step"></param>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <returns></returns>
-        public static Vector3 Lerp(float step, Vector3 a, Vector3 b)
-        {
-            return a + (b - a) * step;
         }
 
         /// <summary>

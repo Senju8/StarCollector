@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Util;
 
 namespace Mono
@@ -23,6 +25,11 @@ namespace Mono
         }
 
         /// <summary>
+        /// 無敵レベル
+        /// </summary>
+        public float InvincibilityLevel => data.InvincibilityState ? 1F : (invincibilityStep > 0F ? invincibilityStep / data.InvincibilityFrame : 0F);
+
+        /// <summary>
         /// 静止状態
         /// </summary>
         public bool StoppingState => stoppingState;
@@ -38,20 +45,22 @@ namespace Mono
         public bool CollidingState => collidingState > 0;
 
         /// <summary>
-        /// 衝突方向
+        /// 衝突状態（水平方向）
         /// </summary>
-        public Vector2 CollidingDirection => collidingDirection;
+        public bool HorizontalCollidingState => CollidingState && collidingNormal != null && Vector2.Angle(-collidingNormal, new(1F, 0F)) <= 15F;
 
         private float attackCooldown;
 
-        private float invincibilityFrame;
+        private float invincibilityStep;
 
         private bool stoppingState;
         private float stoppingFrame;
         private Vector2 previousPos;
 
         private int collidingState;
-        private Vector2 collidingDirection;
+        private Vector2 collidingNormal;
+
+        private Vector2 reactionVelocity;
 
         public void Awake()
         {
@@ -62,15 +71,17 @@ namespace Mono
         public void Update()
         {
             // クールダウン（攻撃）更新
-            attackCooldown -= STCTimer.DeltaTime;
+            if (attackCooldown > 0F)
+                attackCooldown -= Time.deltaTime;
 
             // 無敵時間更新
-            invincibilityFrame -= STCTimer.DeltaTime;
+            if (invincibilityStep > 0F)
+                invincibilityStep -= Time.deltaTime;
 
             // 衝突時間更新
             if (stoppingState)
             {
-                stoppingFrame += STCTimer.DeltaTime;
+                stoppingFrame += Time.deltaTime;
             }
             else
             {
@@ -81,26 +92,73 @@ namespace Mono
         public void FixedUpdate()
         {
             // 静止判定
-            stoppingState = STCUtil.Distance(previousPos, transform.position) <= data.StoppingDistance;
+            stoppingState = Vector3.Distance(previousPos, transform.position) <= data.StoppingDistance;
             previousPos = transform.position;
 
             STCUtil.Invoke<Rigidbody2D>(gameObject, rb =>
             {
                 // 移動と摩擦
-                rb.linearVelocity = data.EffectiveVelocity * STCTimer.TimeScale;
-                data.Velocity *= Mathf.Pow(data.Friction, STCTimer.TimeScale);
+                float friction = Mathf.Pow(data.Friction, Time.timeScale);
+
+                rb.MovePosition(rb.position + (data.EffectiveVelocity + reactionVelocity) * Time.fixedDeltaTime);
+                data.Velocity *= friction;
+                reactionVelocity *= friction;
             });
+
+            // クールダウン（攻撃）更新
+            if (attackCooldown > 0F)
+                attackCooldown -= Time.fixedDeltaTime;
+
+            // 無敵時間更新
+            if (invincibilityStep > 0F)
+                invincibilityStep -= Time.fixedDeltaTime;
+
+            // 衝突時間更新
+            if (stoppingState)
+            {
+                stoppingFrame += Time.fixedDeltaTime;
+            }
+            else
+            {
+                stoppingFrame = 0;
+            }
         }
 
         public void OnCollisionEnter2D(Collision2D collision)
         {
             collidingState++;
-            collidingDirection = collision.contacts[0].normal * -1;
+            collidingNormal = collision.contacts[0].normal;
+            reactionVelocity = STCUtil.Abs(data.EffectiveVelocity) * collidingNormal * data.Restitution;
+        }
+
+        public void OnCollisionStay2D(Collision2D collision)
+        {
+            // タイルに埋まるのを阻止
+            if (stoppingState && data.Velocity.sqrMagnitude > 0F)
+                transform.position += (Vector3)(collision.contacts[0].normal * 0.03125F);
         }
 
         public void OnCollisionExit2D(Collision2D collision)
         {
             collidingState--;
+        }
+
+        /// <summary>
+        /// 速度を設定する
+        /// </summary>
+        /// <param name="velocity"></param>
+        public void SetVelocity(Vector2 velocity)
+        {
+            data.Velocity = velocity;
+        }
+
+        /// <summary>
+        /// 速度を加算する
+        /// </summary>
+        /// <param name="velocity"></param>
+        public void AddVelocity(Vector2 velocity)
+        {
+            SetVelocity(data.Velocity + velocity);
         }
 
         /// <summary>
@@ -118,7 +176,7 @@ namespace Mono
         /// <returns></returns>
         public bool CanDamage()
         {
-            return !data.InvincibilityState && invincibilityFrame <= 0;
+            return !data.InvincibilityState && invincibilityStep <= 0;
         }
 
         /// <summary>
@@ -148,7 +206,7 @@ namespace Mono
         /// </summary>
         public void StartInvincibilityFrame()
         {
-            invincibilityFrame = data.InvincibilityFrame;
+            invincibilityStep = data.InvincibilityFrame;
         }
 
         /// <summary>
@@ -159,9 +217,9 @@ namespace Mono
         {
             if (CanAttack())
             {
-                STCUtil.Invoke<STCObject>(gamaObject, stcobj =>
+                STCUtil.Invoke<STCObject>(gamaObject, obj =>
                 {
-                    stcobj.Damage(data.EffectiveAttack);
+                    obj.Damage(data.EffectiveAttack);
                     StartAttackCooldown();
                 });
             }
