@@ -189,10 +189,6 @@ namespace Mono
             {
                 vibrationStep -= STCTimer.DeltaTime;
             }
-            else if (new System.Random().NextDouble() < 0.01D)
-            {
-                Vibrate(1, 0.5F);
-            }
 
             // 減速時間更新
             if (SlowState)
