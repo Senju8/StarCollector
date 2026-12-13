@@ -16,7 +16,12 @@ namespace Map
         /// <summary>
         /// ステージ
         /// </summary>
-        public readonly Dictionary<string, GameObject> All = new();
+        public readonly Dictionary<string, GameObject> Assets = new();
+
+        /// <summary>
+        /// 生成されたステージ
+        /// </summary>
+        private readonly List<GameObject> generatedStages = new();
 
         public void Awake()
         {
@@ -44,7 +49,7 @@ namespace Map
             {
                 if (!string.IsNullOrEmpty(stage.ID))
                 {
-                    All[stage.ID] = stageObject;
+                    Assets[stage.ID] = stageObject;
                 }
             });
         }
@@ -58,29 +63,41 @@ namespace Map
         {
             GameObject stageObject = null;
 
-            if (!string.IsNullOrEmpty(id) && All.ContainsKey(id))
+            if (!string.IsNullOrEmpty(id) && Assets.ContainsKey(id))
             {
-                stageObject = All[id];
-                All.Remove(id);
+                stageObject = Assets[id];
+                Assets.Remove(id);
             }
 
             return stageObject;
         }
 
         /// <summary>
-        /// ステージを生成する
+        /// ステージを生成、連結する
         /// </summary>
         /// <param name="position"></param>
-        public GameObject Generate(string id, Vector3 position)
+        public void GenerateAndJoin()
         {
-            GameObject stageObject = null;
-
-            if (!string.IsNullOrEmpty(id) && All.ContainsKey(id))
+            if (!string.IsNullOrEmpty("0") && Assets.ContainsKey("0"))
             {
-                stageObject = UnityEngine.Object.Instantiate(All[id], position, Quaternion.identity);
-            }
+                GameObject lastStageObject = generatedStages[generatedStages.Count - 1];
 
-            return stageObject;
+                if (!STCUtil.Invoke<Stage>(lastStageObject, stage =>
+                {
+                    GameObject stageObject = UnityEngine.Object.Instantiate(
+                        Assets[stage.Choose(0)],
+                        lastStageObject.transform.position + (new Vector3(stage.Size.x, stage.Size.y) / 2.0F),
+                        Quaternion.identity
+                    );
+                }))
+                {
+                    GameObject stageObject = UnityEngine.Object.Instantiate(
+                        Assets["0"],
+                        Vector2.zero,
+                        Quaternion.identity
+                    );
+                }
+            }
         }
     }
 }
