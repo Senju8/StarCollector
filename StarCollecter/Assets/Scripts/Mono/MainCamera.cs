@@ -1,295 +1,197 @@
 ﻿using System;
-using UnityEditor.Rendering;
 using UnityEngine;
-using Util;
+using UnityEngine.UIElements;
 
 namespace Mono
 {
     /// <summary>
     /// メインカメラ
     /// </summary>
-    public class MainCamera : STCObject
+    public class MainCamera : MonoBehaviour
     {
-        /// <summary>
-        /// 振動回転角度
-        /// </summary>
-        public const float VIB_ROT = 144F;
-
-        [Header("振動の強さ")]
-        [SerializeField] private Vector2 vibrationScale = new(0.25F, 0.25F);
-
-        [Header("振動の速さ")]
-        [SerializeField] private float vibrationSpeed = 3000F;
-
-        [Header("手ブレ有効")]
+        [Header("手ブレ状態")]
         [SerializeField] private bool shakeState = true;
-
-        [Header("手ブレの強さ")]
-        [SerializeField] private Vector2 shakeScale = new(0.25F, 0.25F);
 
         [Header("手ブレの速さ")]
         [SerializeField] private float shakeSpeed = 50F;
 
-        [Header("減速時間")]
-        [SerializeField] private float slowFrame = 1F;
+        [Header("手ブレの大きさ")]
+        [SerializeField] private Vector2 shakeScale = new(0.25F, 0.125F);
 
-        [Header("速度係数（減速状態）")]
-        [SerializeField] private float slowVelocityScale = 0.375F;
+        private Vector2 oldBasePos;
+        private Vector2 basePos;
 
-        [Header("プレイヤー生存範囲")]
-        [SerializeField] private float playerAppearingRange = 1.25F;
+        private GameObject targetObject;
+        private GameObject thrownObject;
 
-        /// <summary>
-        /// 振動の強さ
-        /// </summary>
-        public Vector2 VibrationScale
+        private bool moveState;
+        private float moveDuration = 1F;
+        private float moveElapsedTime;
+        private float moveProgress = 1F;
+
+        private bool vibState;
+        private float vibSpeed = 3000F;
+        private float vibScale = 0.5F;
+        private float vibDuration = 1F;
+        private float vibElapsedTime;
+        private float vibProgress = 1F;
+
+        void Awake()
         {
-            get { return vibrationScale; }
-            set { vibrationScale = value; }
+            // 初期化
+            oldBasePos = basePos = transform.position;
         }
 
-        /// <summary>
-        /// 振動の強さ
-        /// </summary>
-        public float VibrationSpeed
+        void FixedUpdate()
         {
-            get { return vibrationSpeed; }
-            set { vibrationSpeed = value; }
-        }
+            // 移動
+            Vector2 nextBasePos = basePos;
 
-        /// <summary>
-        /// 手ブレ有効
-        /// </summary>
-        public bool ShakeState
-        {
-            get { return shakeState; }
-            set { shakeState = true; }
-        }
-
-        /// <summary>
-        /// 手ブレの強さ
-        /// </summary>
-        public Vector2 ShakeScale
-        {
-            get { return shakeScale; }
-            set { shakeScale = value; }
-        }
-
-        /// <summary>
-        /// 手ブレの速さ
-        /// </summary>
-        public float ShakeSpeed
-        {
-            get { return shakeSpeed; }
-            set { shakeSpeed = value; }
-        }
-
-        /// <summary>
-        /// 減速状態
-        /// </summary>
-        public bool SlowState
-        {
-            get { return slowState; }
-            set { slowState = value; }
-        }
-
-        /// <summary>
-        /// 減速アニメーション時間
-        /// </summary>
-        public float SlowFrame
-        {
-            get { return slowFrame; }
-            set { slowFrame = Math.Max(0, value); }
-        }
-
-        /// <summary>
-        /// 経過減速アニメーション時間
-        /// </summary>
-        public float SlowStep
-        {
-            get { return slowStep; }
-            set { slowStep = Math.Clamp(value, 0, slowFrame); }
-        }
-
-        /// <summary>
-        /// 速度係数（減速状態）
-        /// </summary>
-        public float SlowVelocityScale
-        {
-            get { return slowVelocityScale; }
-            set { slowVelocityScale = value; }
-        }
-
-        /// <summary>
-        /// プレイヤー生存範囲
-        /// </summary>
-        public float PlayerAppearingRange
-        {
-            get { return playerAppearingRange; }
-            set { playerAppearingRange = Math.Max(0, value); }
-        }
-
-        /// <summary>
-        /// 振動状態
-        /// </summary>
-        public bool VibrationState => vibrationStep > 0;
-
-        /// <summary>
-        /// 振動補間係数
-        /// </summary>
-        public float VibrationLevel => vibrationFrame > 0 ? Math.Clamp(vibrationStep / vibrationFrame, 0, 1) : 0;
-
-        /// <summary>
-        /// 減速補間係数
-        /// </summary>
-        public float SlowLevel => SlowFrame > 0 ? Math.Clamp(SlowStep / SlowFrame, 0, 1) : 0;
-
-        /// <summary>
-        /// プレイヤーがカメラに映っているかどうか
-        /// </summary>
-        public bool IsPlayerAppearing => isPlayerAppearing;
-
-        private FollowingType type = FollowingType.Following;
-
-        private float vibrationFrame;
-        private float vibrationStep;
-
-        private bool slowState;
-        private float slowStep;
-
-        private Vector3 basePos;
-
-        private bool isPlayerAppearing;
-
-        public new void Awake()
-        {
-            // ベース位置初期化
-            basePos = transform.position;
-
-            // インスタンス登録
-            GameInstances.MainCamera = this;
-
-            base.Awake();
-        }
-
-        public new void Update()
-        {
-            // 振動時間更新
-            if (VibrationState)
+            if (targetObject != null)
             {
-                vibrationStep -= Time.deltaTime;
+                nextBasePos = new(targetObject.transform.position.x, targetObject.transform.position.y);
             }
 
-            // 減速時間更新
-            if (SlowState)
-            {
-                SlowStep = SlowFrame;
-            }
-            else
-            {
-                SlowStep -= Time.deltaTime;
-            }
-
-            base.Update();
-        }
-
-        public new void FixedUpdate()
-        {
-            // プレイヤー追従
-            if (GameInstances.Player != null)
-            {
-                Player player = GameInstances.Player;
-
-                // プレイヤー生存チェック
-                STCUtil.Invoke<Camera>(gameObject, camera =>
-                {
-                    Vector3 viewportPos = camera.WorldToViewportPoint(player.transform.position) * 2F - new Vector3(1F, 1F, 0F);
-
-                    isPlayerAppearing =
-                        Math.Abs(viewportPos.x) < PlayerAppearingRange &&
-                        Math.Abs(viewportPos.y) < PlayerAppearingRange &&
-                        viewportPos.z > 0F;
-                });
-
-                // 速度更新
-                SetVelocity(player.Data.Velocity);
-
-                SlowState = player.HorizontalCollidingState;
-
-                if (SlowState)
-                {
-                    data.VelocityScale = new(SlowVelocityScale, SlowVelocityScale);
-                }
-
-                // 位置更新
-                Vector2 velocity = data.EffectiveVelocity * Time.fixedDeltaTime;
-
-                Vector3 followingPos;
-
-                switch (type)
-                {
-                    case FollowingType.Following:
-                        followingPos = new(player.transform.position.x, player.transform.position.y, basePos.z);
-                        break;
-                    case FollowingType.HorizontalFollowing:
-                        followingPos = new(player.transform.position.x, basePos.y, basePos.z);
-                        break;
-                    default:
-                        followingPos = basePos;
-                        break;
-                }
-
-                Vector3 slowPos = basePos + new Vector3(velocity.x, velocity.y);
-
-                basePos = Vector3.Lerp(followingPos, slowPos, STCUtil.SmoothStep(SlowLevel));
-            }
-            else
-            {
-                // 摩擦
-                data.Velocity *= Mathf.Pow(data.Friction, Time.timeScale);
-                data.VelocityScale = new(1, 1);
-            }
-
-            transform.position = basePos;
-
-            // 振動
-            if (VibrationState)
-            {
-                float vibrationAngle = Time.time * VibrationSpeed;
-                float vibrationDelta = vibrationAngle % VIB_ROT;
-                Vector2 vibrationScale = VibrationScale * Mathf.Sin(VibrationLevel * Mathf.PI);
-
-                vibrationAngle -= vibrationDelta;
-
-                transform.position += (Vector3)Vector2.Lerp(STCUtil.FromAngle(vibrationAngle) * vibrationScale, STCUtil.FromAngle(vibrationAngle + VIB_ROT) * vibrationScale, vibrationDelta / VIB_ROT);
-            }
+            basePos = Vector2.Lerp(oldBasePos, nextBasePos, moveProgress);
 
             // 手ブレ
-            if (ShakeState)
-            {
-                float shakeAngle = Time.time * ShakeSpeed * Mathf.Deg2Rad;
-                Vector2 shakeScale = ShakeScale;
+            Vector2 shakePos = Vector2.zero;
 
-                transform.position += new Vector3(Mathf.Cos(shakeAngle) * shakeScale.x, Mathf.Sin(shakeAngle * 2F) * shakeScale.y, 0F);
+            if (shakeState)
+            {
+                float angle = Time.time * shakeSpeed * Mathf.Deg2Rad;
+
+                shakePos = new(Mathf.Cos(angle), Mathf.Sin(angle * 2F));
+                shakePos *= shakeScale;
+            }
+
+            // 振動
+            Vector2 vibPos = Vector2.zero;
+
+            if (vibState)
+            {
+                float delta = 144F;
+
+                float angle0 = Mathf.Floor(Time.time * vibSpeed / delta) * delta;
+                float angle1 = angle0 + delta;
+                float step = Time.time * vibSpeed % delta / delta;
+
+                float scale = vibScale;
+                float remaining = Math.Max(0F, vibDuration - vibElapsedTime);
+                float decayDuration = 0.5F;
+
+                angle0 *= Mathf.Deg2Rad;
+                angle1 *= Mathf.Deg2Rad;
+
+                if (remaining < decayDuration)
+                {
+                    scale *= remaining / decayDuration;
+                }
+
+                vibPos = Vector2.Lerp(
+                    new(Mathf.Cos(angle0), Mathf.Sin(angle0)),
+                    new(Mathf.Cos(angle1), Mathf.Sin(angle1)),
+                    step);
+
+                vibPos *= scale;
+            }
+
+            // カメラ位置更新
+            Vector2 cameraPos = basePos + shakePos + vibPos;
+
+            transform.position = new(cameraPos.x, cameraPos.y, transform.position.z);
+
+            // 状態更新
+            if (moveState)
+            {
+                moveElapsedTime += Time.fixedDeltaTime;
+                moveProgress = moveDuration > 0F ? Mathf.Clamp(moveElapsedTime / moveDuration, 0F, 1F) : 0F;
+
+                if (moveProgress >= 1F)
+                {
+                    moveState = false;
+                    moveElapsedTime = moveDuration;
+                }
+            }
+
+            if (vibState)
+            {
+                vibElapsedTime += Time.fixedDeltaTime;
+                vibProgress = vibDuration > 0F ? Mathf.Clamp(vibElapsedTime / vibDuration, 0F, 1F) : 0F;
+
+                if (vibProgress > 1F)
+                {
+                    vibState = false;
+                    vibElapsedTime = vibDuration;
+                }
+            }
+        }
+
+        /// <summary>
+        /// カメラターゲット（追従対象）
+        /// </summary>
+        public GameObject TargetObject
+        {
+            get { return targetObject; }
+            set
+            {
+                targetObject = null;
+
+                if (value != null && value != gameObject)
+                {
+                    targetObject = value;
+
+                    if (thrownObject != null)
+                        UnityEngine.Object.Destroy(thrownObject);
+
+                    Debug.Log($"メインカメラの追従対象を{targetObject.name}に設定しました！");
+                }
+
+                Move();
+            }
+        }
+
+        private void Move()
+        {
+            moveState = true;
+            moveElapsedTime = 0F;
+            moveProgress = 0F;
+            oldBasePos = basePos;
+        }
+
+        /// <summary>
+        /// カメラを投げる（追従解除）
+        /// </summary>
+        /// <param name="state"></param>
+        public void Throw(Vector2 velocity = default)
+        {
+            GameObject thrownObject = new("Thrown Camera");
+
+            if (thrownObject != null)
+            {
+                Rigidbody2D rb = thrownObject.AddComponent<Rigidbody2D>();
+
+                rb.linearDamping = 0;
+                rb.angularDamping = 0F;
+                rb.gravityScale = 0F;
+                rb.position = basePos;
+                rb.linearVelocity = velocity;
+
+                TargetObject = thrownObject;
+                this.thrownObject = thrownObject;
             }
         }
 
         /// <summary>
         /// カメラを振動させる
         /// </summary>
-        /// <param name="frame"></param>
-        public void Vibrate(float frame, float offset = 0F)
+        /// <param name="duration">秒数</param>
+        public void Vibrate(float duration = 1)
         {
-            vibrationFrame = Math.Max(0F, frame);
-            vibrationStep = vibrationFrame * (1F - offset);
-        }
-
-        [Serializable]
-        public enum FollowingType
-        {
-            Static,
-            Following,
-            HorizontalFollowing
+            vibState = true;
+            vibDuration = Math.Max(0F, duration);
+            vibElapsedTime = 0F;
+            vibProgress = 0F;
         }
     }
 }

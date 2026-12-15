@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &3944708293625374054
+--- !u!1 &1834449232400491268
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,11 +8,11 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 5978196985297050855}
-  - component: {fileID: 4382236228263558792}
-  - component: {fileID: 5764119985166843818}
-  - component: {fileID: 312667042858611832}
-  - component: {fileID: 3212608088323831575}
+  - component: {fileID: 8693902864332675902}
+  - component: {fileID: 8584993325302593554}
+  - component: {fileID: 9133254927228368693}
+  - component: {fileID: 816553238885220744}
+  - component: {fileID: 3457254812160379386}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -20,13 +20,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &5978196985297050855
+--- !u!4 &8693902864332675902
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3944708293625374054}
+  m_GameObject: {fileID: 1834449232400491268}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: -10}
@@ -35,16 +35,16 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!20 &4382236228263558792
+--- !u!20 &8584993325302593554
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3944708293625374054}
+  m_GameObject: {fileID: 1834449232400491268}
   m_Enabled: 1
   serializedVersion: 2
-  m_ClearFlags: 1
+  m_ClearFlags: 4
   m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
@@ -86,21 +86,21 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!81 &5764119985166843818
+--- !u!81 &9133254927228368693
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3944708293625374054}
+  m_GameObject: {fileID: 1834449232400491268}
   m_Enabled: 1
---- !u!114 &312667042858611832
+--- !u!114 &816553238885220744
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3944708293625374054}
+  m_GameObject: {fileID: 1834449232400491268}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
@@ -138,26 +138,18 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!114 &3212608088323831575
+--- !u!114 &3457254812160379386
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3944708293625374054}
+  m_GameObject: {fileID: 1834449232400491268}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d0308b67eb938b34888f1faaf1287d85, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MainCamera
-  data:
-    hp: 2
-    mp: 0
-    attack: 1
-    attackCooldown: 1
-    invincibilityFrame: 1
-    invincibilityState: 0
-    constantVelocity: {x: 0, y: 0}
-    dynamicVelocity: {x: 0, y: 0}
-    velocityScale: {x: 1, y: 1}
-  slowVelocityScale: {x: 0.5, y: 0}
+  m_EditorClassIdentifier: Assembly-CSharp::Mono.MainCamera
+  shakeState: 1
+  shakeSpeed: 50
+  shakeScale: {x: 0.25, y: 0.125}

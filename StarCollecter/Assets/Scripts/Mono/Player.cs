@@ -1,5 +1,4 @@
-﻿using System;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.InputSystem;
 using Util;
 
@@ -8,119 +7,106 @@ namespace Mono
     /// <summary>
     /// プレイヤー
     /// </summary>
-    public class Player : STCObject
+    public class Player : MonoBehaviour
     {
-        [Header("操作不能")]
-        [SerializeField] private bool lockState;
-
-        [Header("移動速度（X軸）")]
-        [SerializeField] private float horizontalSpeed = 3;
-
-        [Header("移動速度（Y軸）")]
-        [SerializeField] private float verticalSpeed = 5;
-
-        [Header("集めたスター数")]
-        [SerializeField] private int stars;
-
-        [Header("獲得スコア")]
-        [SerializeField] private long scores;
-
-        /// <summary>
-        /// 操作不能
-        /// </summary>
-        public bool LockState
-        {
-            get { return lockState; }
-            set { lockState = value; }
-        }
-
-        /// <summary>
-        /// 移動速度（X軸）
-        /// </summary>
-        public float HorizontalSpeed
-        {
-            get { return horizontalSpeed; }
-            set { horizontalSpeed = value; }
-        }
-
-        /// <summary>
-        /// 移動速度（Y軸）
-        /// </summary>
-        public float VerticalSpeed
-        {
-            get { return verticalSpeed; }
-            set { verticalSpeed = value; }
-        }
-
-        /// <summary>
-        /// 集めたスター数
-        /// </summary>
-        public int Stars
-        {
-            get { return stars; }
-            set { stars = value; }
-        }
-
-        /// <summary>
-        /// 獲得スコア
-        /// </summary>
-        public long Scores
-        {
-            get { return scores; }
-            set { scores = value; }
-        }
-
-        /// <summary>
-        /// 移動状態
-        /// </summary>
-        private float motionState;
-
-        /// <summary>
-        /// 移動方向
-        /// </summary>
-        private Vector2 movement;
+        [Header("速度")]
+        [SerializeField] private Vector2 velocity = new(3F, 5F);
 
         /// <summary>
         /// 移動入力
         /// </summary>
         private InputAction moveAction;
 
-        public new void Awake()
-        {
-            // インスタンス登録
-            GameInstances.Player = this;
+        /// <summary>
+        /// 衝突状態
+        /// </summary>
+        private bool crashState;
 
-            // 入力初期化
-            STCUtil.Invoke<PlayerInput>(gameObject, input => moveAction = input.actions.FindActionMap("Player").FindAction("Move"));
+        /// <summary>
+        /// 衝突速度
+        /// </summary>
+        private Vector2 crashVelocity;
 
-            base.Awake();
-        }
-
-        public new void FixedUpdate()
+        void Awake()
         {
             // 入力取得
-            if (moveAction != null)
+            Utils.Invoke<PlayerInput>(gameObject, playerInput => moveAction = playerInput.actions.FindAction("Move"));
+
+            // メインカメラの追従対象をプレイヤーに設定
+            SetMainCamera();
+        }
+
+        void FixedUpdate()
+        {
+            Utils.Invoke<Rigidbody2D>(gameObject, rb =>
             {
-                movement = moveAction.ReadValue<Vector2>();
+                // 横移動
+                Vector2 movement = new(1F, 0F);
 
-                if (movement.sqrMagnitude > 0F)
-                {
-                    motionState = 1F;
-                }
-            }
+                // 縦移動
+                movement += moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
 
-            // 横移動
-            SetVelocity(new(HorizontalSpeed, data.Velocity.y));
+                // 速度乗算
+                movement *= velocity;
 
-            // 縦移動
-            if (!LockState && motionState > 0)
+                // 速度更新
+                rb.linearVelocity = movement;
+
+                // 衝突前の速度保存
+                if (!crashState)
+                    crashVelocity = rb.linearVelocity;
+            });
+        }
+
+        private void OnCollisionEnter2D(Collision2D collision)
+        {
+            // 左側からの衝突検知
+            if (Vector2.Angle(new(-1F, 0F), collision.contacts[0].normal) <= 45F)
             {
-                AddVelocity(movement * new Vector2(0F, VerticalSpeed));
+                crashState = true;
 
-                motionState -= Time.fixedDeltaTime;
+                // カメラを手放す
+                ThrowMainCamera();
             }
+        }
 
-            base.FixedUpdate();
+        private void OnCollisionExit2D(Collision2D collision)
+        {
+            crashState = false;
+
+            // メインカメラの追従対象をプレイヤーに設定
+            SetMainCamera();
+        }
+
+        /// <summary>
+        /// 速度
+        /// </summary>
+        public Vector2 Velocity
+        {
+            get { return velocity; }
+            set { velocity = value; }
+        }
+
+        /// <summary>
+        /// カメラの追従対象をプレイヤーに設定
+        /// </summary>
+        private void SetMainCamera()
+        {
+            if (Camera.main != null)
+            {
+                Utils.Invoke<MainCamera>(Camera.main.gameObject, mainCamera => mainCamera.TargetObject = gameObject);
+            }
+        }
+
+        /// <summary>
+        /// カメラを手放す
+        /// </summary>
+        private void ThrowMainCamera()
+        {
+            Utils.Invoke<MainCamera>(Camera.main.gameObject, mainCamera =>
+            {
+                Utils.Invoke<Rigidbody2D>(gameObject, rb => mainCamera.Throw(crashVelocity));
+            });
         }
     }
 }
