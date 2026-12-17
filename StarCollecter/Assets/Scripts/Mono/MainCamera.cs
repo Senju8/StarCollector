@@ -1,11 +1,16 @@
 ﻿using System;
+using System.ComponentModel;
 using UnityEngine;
-using UnityEngine.UIElements;
+using Util;
 
 namespace Mono
 {
     /// <summary>
-    /// メインカメラ
+    /// <para>メインカメラ</para>
+    /// <para>1. TargetObjectプロパティにGameObjectを設定することで追従できる</para>
+    /// <para>2. Throwメソッドによりカメラを発射できる（追従を解除し一定の速度でカメラを移動させる）</para>
+    /// <para>3. 手ブレ機能搭載（手ブレの有無、速さ、大きさを調整可能）</para>
+    /// <para>4. Vibrateメソッドによりカメラを振動させられる</para>
     /// </summary>
     public class MainCamera : MonoBehaviour
     {
@@ -17,6 +22,9 @@ namespace Mono
 
         [Header("手ブレの大きさ")]
         [SerializeField] private Vector2 shakeScale = new(0.25F, 0.125F);
+
+        [Header("発射速度")]
+        [SerializeField] private Vector2 throwingSpeed = new(0.5F, 0.5F);
 
         private Vector2 oldBasePos;
         private Vector2 basePos;
@@ -35,6 +43,8 @@ namespace Mono
         private float vibDuration = 1F;
         private float vibElapsedTime;
         private float vibProgress = 1F;
+
+        private float cameraRangeScale = 1.25F;
 
         void Awake()
         {
@@ -101,11 +111,11 @@ namespace Mono
 
             transform.position = new(cameraPos.x, cameraPos.y, transform.position.z);
 
-            // 状態更新
+            // カメラ状態更新
             if (moveState)
             {
                 moveElapsedTime += Time.fixedDeltaTime;
-                moveProgress = moveDuration > 0F ? Mathf.Clamp(moveElapsedTime / moveDuration, 0F, 1F) : 0F;
+                moveProgress = moveDuration > 0F ? Mathf.Clamp(Mathf.SmoothStep(0F, 1F, moveElapsedTime / moveDuration), 0F, 1F) : 1F;
 
                 if (moveProgress >= 1F)
                 {
@@ -135,32 +145,40 @@ namespace Mono
             get { return targetObject; }
             set
             {
+                float step = 0F;
+
                 targetObject = null;
 
                 if (value != null && value != gameObject)
                 {
                     targetObject = value;
+                    step = Mathf.Clamp(1F - ((Vector2) targetObject.transform.position - basePos).sqrMagnitude, 0F, 1F);
 
                     if (thrownObject != null)
+                    {
                         UnityEngine.Object.Destroy(thrownObject);
+                        thrownObject = null;
+                    }
 
                     Debug.Log($"メインカメラの追従対象を{targetObject.name}に設定しました！");
                 }
 
-                Move();
+                Move(step);
             }
         }
 
-        private void Move()
+        private void Move(float step)
         {
+            step = Mathf.Clamp(step, 0F, 1F);
+
             moveState = true;
-            moveElapsedTime = 0F;
-            moveProgress = 0F;
+            moveElapsedTime = moveDuration * step;
+            moveProgress = step;
             oldBasePos = basePos;
         }
 
         /// <summary>
-        /// カメラを投げる（追従解除）
+        /// 追従を解除しカメラを一定速度で移動させる
         /// </summary>
         /// <param name="state"></param>
         public void Throw(Vector2 velocity = default)
@@ -174,8 +192,8 @@ namespace Mono
                 rb.linearDamping = 0;
                 rb.angularDamping = 0F;
                 rb.gravityScale = 0F;
-                rb.position = basePos;
-                rb.linearVelocity = velocity;
+                rb.position = thrownObject.transform.position = basePos;
+                rb.linearVelocity = velocity * throwingSpeed;
 
                 TargetObject = thrownObject;
                 this.thrownObject = thrownObject;
@@ -192,6 +210,63 @@ namespace Mono
             vibDuration = Math.Max(0F, duration);
             vibElapsedTime = 0F;
             vibProgress = 0F;
+        }
+
+        public bool IsInCamera(GameObject gameObject)
+        {
+            if (gameObject != null)
+            {
+                if (this.gameObject.TryGetComponent<Camera>(out var camera))
+                {
+                    Vector3 vpPos = camera.WorldToViewportPoint(gameObject.transform.position);
+                    float i = vpPos.x * 2F - 1F;
+                    float j = vpPos.y * 2F - 1F;
+                    float k = vpPos.z;
+
+                    return
+                        i >= -cameraRangeScale && i <= cameraRangeScale &&
+                        j >= -cameraRangeScale && j <= cameraRangeScale &&
+                        k > 0;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 手ブレ状態
+        /// </summary>
+        public bool ShakeState
+        {
+            get { return shakeState; }
+            set { shakeState = value; }
+        }
+
+        /// <summary>
+        /// 手ブレの速さ
+        /// </summary>
+        public float ShakeSpeed
+        {
+            get { return shakeSpeed; }
+            set { shakeSpeed = value; }
+        }
+
+        /// <summary>
+        /// 手ブレの大きさ
+        /// </summary>
+        public Vector2 ShakeScale
+        {
+            get { return shakeScale; }
+            set { shakeScale = value; }
+        }
+
+        /// <summary>
+        /// 発射速度
+        /// </summary>
+        public Vector2 ThrowingSpeed
+        {
+            get { return throwingSpeed; }
+            set { throwingSpeed = value; }
         }
     }
 }

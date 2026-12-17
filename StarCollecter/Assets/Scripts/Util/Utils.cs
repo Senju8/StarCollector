@@ -19,16 +19,11 @@ namespace Util
         /// <returns></returns>
         public static bool Invoke<T>(GameObject gameObject, Action<T> action) where T : Component
         {
-            if (gameObject != null && action != null)
+            if (action != null && gameObject != null && gameObject.TryGetComponent<T>(out var component))
             {
-                T component = gameObject.GetComponent<T>();
+                action.Invoke(component);
 
-                if (component != null)
-                {
-                    action.Invoke(component);
-
-                    return true;
-                }
+                return true;
             }
 
             return false;
