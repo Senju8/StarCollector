@@ -66,7 +66,16 @@ namespace Stage
         }
 
         /// <summary>
-        /// 生成確率
+        /// このステージが最初に生成される確率
+        /// </summary>
+        /// <returns></returns>
+        int FirstWeight()
+        {
+            return 0;
+        }
+
+        /// <summary>
+        /// 次に生成されるステージの確率
         /// </summary>
         /// <returns></returns>
         StageWeight[] Weights()
