@@ -7,315 +7,312 @@ using UnityEngine.Tilemaps;
 namespace Stage
 {
     /// <summary>
-    /// ステージクリエイタ
+    /// ピクセルステージ
     /// </summary>
-    public static class StageCreator
+    public class PixelStage : IStage
     {
-        public const int PIXELS = 16;
+        private static readonly PrefabRegistry prefabs = new();
 
-        /// <summary>
-        /// ステージソース（画像）とステージデータ（JSON形式）からステージ（IStage）を生成する
-        /// </summary>
-        /// <param name="stageSource"></param>
-        /// <param name="objectData"></param>
-        /// <returns></returns>
-        public static SpriteStage Create(Sprite stageSource, string stageData)
+        private static readonly Color32 black = new(0, 0, 0, 255);
+        private static readonly Tile stageTile;
+
+        private readonly StageData data;
+
+        private readonly Color32[] pixels;
+        private readonly int width;
+        private readonly int height;
+
+        private readonly Dictionary<Color32, ObjectData> objects = new();
+
+        static PixelStage()
         {
-            return new(stageSource, stageData);
+            // マップタイル生成
+            Color32 color = Color.black ;
+            int width = 16;
+            int height = 16;
+
+            Texture2D texture = new(width, height);
+            Color32[] pixels = new Color32[width * height];
+
+            int length = pixels.Length;
+            for (int i = 0; i < length; ++i)
+            {
+                pixels[i] = color;
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply();
+
+            stageTile = ScriptableObject.CreateInstance<Tile>();
+            stageTile.sprite = Sprite.Create(
+                texture,
+                new(0, 0, width, height),
+                new(0.5F, 0.5F),
+                16);
         }
 
-        public class SpriteStage : IStage
+        public PixelStage(Sprite stageSource, string stageData) : this(stageSource, JsonUtility.FromJson<StageData>(stageData)) { }
+
+        public PixelStage(Sprite stageSource, StageData stageData)
         {
-            private static readonly PrefabRegistry prefabs = new();
+            data = stageData;
 
-            private static readonly Color32 black = new(0, 0, 0, 255);
-            private static readonly Tile stageTile;
-
-            private readonly StageData data;
-
-            private readonly Color32[] pixels;
-            private readonly int width;
-            private readonly int height;
-
-            private readonly Dictionary<Color32, ObjectData> objects = new();
-
-            public static Sprite Square(int width, int height, Color32 color)
+            // ステージ情報初期化
+            if (stageSource != null)
             {
-                Texture2D texture = new(width, height);
-                Color32[] pixels = new Color32[width * height];
+                width = IStage.WIDTH;
+                height = stageSource.texture.height;
+                pixels = new Color32[width * height];
 
-                int length = pixels.Length;
-                for (int i = 0; i < length; ++i)
+                // ピクセルをコピー
+                Texture2D texture = stageSource.texture;
+                Color32[] src = texture.GetPixels32();
+                int sw = texture.width;
+                int rw = Mathf.Clamp(sw, 1, width);
+                int oi = width - rw; // 0 以上 width 未満
+
+                for (int j = 0; j < height; ++j)
                 {
-                    pixels[i] = color;
-                }
-
-                texture.SetPixels32(pixels);
-
-                return Sprite.Create(
-                    texture,
-                    new(0, 0, width, height),
-                    new(0.5F, 0.5F),
-                    PIXELS);
-            }
-
-            static SpriteStage()
-            {
-                // マップタイル生成
-                stageTile = ScriptableObject.CreateInstance<Tile>();
-                stageTile.sprite = Square(16, 16, Color.black);
-            }
-
-            public SpriteStage(Sprite stageSource, string stageData)
-            {
-                // ステージソース初期化
-                if (stageSource != null)
-                {
-                    width = stageSource.texture.width;
-                    height = stageSource.texture.height;
-                    pixels = stageSource.texture.GetPixels32();
-                }
-                else
-                {
-                    width = 32;
-                    height = 32;
-                    pixels = new Color32[width * height];
-                }
-
-                // プレハブを登録する
-                try
-                {
-                    data = JsonUtility.FromJson<StageData>(stageData);
-
-                    if (data != null && data.Objects != null)
+                    for (int i = 0; i < rw; ++i)
                     {
-                        foreach (ObjectData obj in data.Objects)
+                        pixels[oi + i + j * width] = src[i + j * sw];
+                    }
+                }
+            }
+            else
+            {
+                width = IStage.WIDTH;
+                height = 32;
+                pixels = new Color32[width * height];
+            }
+
+            // プレハブを登録する
+            if (data != null && data.Objects != null)
+            {
+                foreach (ObjectData obj in data.Objects)
+                {
+                    if (obj != null)
+                    {
+                        prefabs.Load(obj.Name);
+                        objects[obj.Source] = obj;
+                    }
+                }
+            }
+        }
+
+        public string Id()
+        {
+            return data != null ? data.Id : "";
+        }
+
+        public int FirstWeight()
+        {
+            return data != null ? data.FirstWeight : 0;
+        }
+
+        public StageWeight[] Weights()
+        {
+            return data != null ? data.Weights : new StageWeight[0];
+        }
+
+        public GameObject Generate(Vector3 position, int seed)
+        {
+            GameObject stageObject = new(Id());
+
+            GameObject gridObject = new("Grid");
+            GameObject tilemapObject = new("Tilemap");
+
+            Grid grid = gridObject.GetOrAddComponent<Grid>();
+            Tilemap tilemap = tilemapObject.GetOrAddComponent<Tilemap>();
+            TilemapRenderer renderer = tilemapObject.GetOrAddComponent<TilemapRenderer>();
+            TilemapCollider2D tcol = tilemapObject.GetOrAddComponent<TilemapCollider2D>();
+            CompositeCollider2D ccol = tilemapObject.GetOrAddComponent<CompositeCollider2D>();
+            Rigidbody2D rb = tilemapObject.GetOrAddComponent<Rigidbody2D>();
+
+            stageObject.transform.position = position + new Vector3(0F, -height / 2F);
+            gridObject.transform.SetParent(stageObject.transform, false);
+            tilemapObject.transform.SetParent(gridObject.transform, false);
+
+            rb.bodyType = RigidbodyType2D.Static;
+
+            // タイルとGameObjectを配置
+            Color32 pixel;
+            for (int j = 0; j < height; ++j)
+            {
+                for (int i = 0; i < width; ++i)
+                {
+                    pixel = pixels[i + width * j];
+
+                    if (pixel.Equals(black))
+                    {
+                        // タイル
+                        tilemap.SetTile(new Vector3Int(i, j, 0), stageTile);
+                    }
+                    else
+                    {
+                        // GameObject
+                        if (objects.ContainsKey(pixel))
                         {
-                            if (obj != null)
+                            ObjectData obj = objects[pixel];
+                            GameObject prefab = prefabs[obj.Name];
+
+                            if (prefab != null)
                             {
-                                prefabs.Load(obj.Name);
-                                objects[obj.Source] = obj;
+                                GameObject gameObject = UnityEngine.Object.Instantiate(prefab, new(i + 0.5F, j + 0.5F, 0F), Quaternion.Euler(0F, 0F, obj.Angle));
+
+                                gameObject.transform.localScale = new(obj.Scale, obj.Scale);
+                                gameObject.transform.SetParent(stageObject.transform);
                             }
                         }
                     }
                 }
-                catch
+            }
+
+            return stageObject;
+        }
+
+        /// <summary>
+        /// 生成されるステージ
+        /// </summary>
+        [Serializable]
+        public class StageData
+        {
+            [Header("ID")]
+            [SerializeField] private string id = "";
+
+            [Header("最初に生成される確率")]
+            [SerializeField] private int firstWeight;
+
+            [Header("次に生成されるステージの確率")]
+            [SerializeField] private StageWeight[] weights;
+
+            [Header("オブジェクトデータ")]
+            [SerializeField] private ObjectData[] objects;
+
+            public StageData(string id, int firstWeight, StageWeight[] weights, ObjectData[] objects)
+            {
+                this.id = id;
+                this.firstWeight = firstWeight;
+                this.weights = weights;
+                this.objects = objects;
+            }
+
+            /// <summary>
+            /// ID
+            /// </summary>
+            public string Id => id;
+
+            /// <summary>
+            /// 最初に生成される確率
+            /// </summary>
+            public int FirstWeight => firstWeight;
+
+            /// <summary>
+            /// 次に生成されるステージの確率
+            /// </summary>
+            public StageWeight[] Weights => weights;
+
+            /// <summary>
+            /// オブジェクトデータ
+            /// </summary>
+            public ObjectData[] Objects => objects;
+        }
+
+        /// <summary>
+        /// 生成されるGameObject
+        /// </summary>
+        [Serializable]
+        public class ObjectData
+        {
+            [Header("ソース")]
+            [SerializeField] private Color32 source;
+
+            [Header("名前")]
+            [SerializeField] private string name;
+
+            [Header("角度")]
+            [SerializeField] private float angle;
+
+            [Header("大きさ")]
+            [SerializeField] private float scale = 1F;
+
+            public ObjectData(Color32 source, string name, float angle, float scale)
+            {
+                this.source = source;
+                this.name = name;
+                this.angle = angle;
+                this.scale = scale;
+            }
+
+            /// <summary>
+            /// ソース
+            /// </summary>
+            public Color32 Source => source;
+
+            /// <summary>
+            /// 名前
+            /// </summary>
+            public string Name => name;
+
+            /// <summary>
+            /// 角度
+            /// </summary>
+            public float Angle => angle;
+
+            /// <summary>
+            /// 大きさ
+            /// </summary>
+            public float Scale => scale;
+        }
+
+        /// <summary>
+        /// プレハブレジストリ
+        /// </summary>
+        private class PrefabRegistry
+        {
+            public const string PREFAB_LOCATION = "Prefabs/Object";
+
+            private readonly Dictionary<string, GameObject> prefabs = new();
+
+            public GameObject this[string name]
+            {
+                get
                 {
-                    Debug.Log("ステージソースの読み込みに失敗しました…");
-                }
-            }
+                    GameObject prefab = null;
 
-            public string Id()
-            {
-                return data != null ? data.Id : "";
-            }
-
-            public float Width()
-            {
-                return width;
-            }
-
-            public int FirstWeight()
-            {
-                return data != null ? data.FirstWeight : 0;
-            }
-
-            public StageWeight[] Weights()
-            {
-                return data != null ? data.Weights : new StageWeight[0];
-            }
-
-            public GameObject Generate(Vector3 position, int seed)
-            {
-                GameObject stageObject = new(Id());
-
-                GameObject gridObject = new("Grid");
-                GameObject tilemapObject = new("Tilemap");
-
-                Grid grid = gridObject.GetOrAddComponent<Grid>();
-                Tilemap tilemap = tilemapObject.GetOrAddComponent<Tilemap>();
-                TilemapRenderer renderer = tilemapObject.GetOrAddComponent<TilemapRenderer>();
-                TilemapCollider2D tcol = tilemapObject.GetOrAddComponent<TilemapCollider2D>();
-                CompositeCollider2D ccol = tilemapObject.GetOrAddComponent<CompositeCollider2D>();
-                Rigidbody2D rb = tilemapObject.GetOrAddComponent<Rigidbody2D>();
-
-                stageObject.transform.position = position + new Vector3(0F, -height / 2F);
-                gridObject.transform.SetParent(stageObject.transform, false);
-                tilemapObject.transform.SetParent(gridObject.transform, false);
-
-                rb.bodyType = RigidbodyType2D.Static;
-
-                // タイルとGameObjectを配置
-                Color32 pixel;
-                for (int j = 0; j < height; ++j)
-                {
-                    for (int i = 0; i < width; ++i)
+                    if (prefabs.ContainsKey(name))
                     {
-                        pixel = pixels[i + width * j];
+                        prefab = prefabs[name];
+                    }
 
-                        if (pixel.Equals(black))
+                    return prefab;
+                }
+
+                set
+                {
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        if (value != null)
                         {
-                            // タイル
-                            tilemap.SetTile(new Vector3Int(i, j, 0), stageTile);
+                            prefabs[name] = value;
                         }
                         else
                         {
-                            // GameObject
-                            if (objects.ContainsKey(pixel))
-                            {
-                                ObjectData obj = objects[pixel];
-                                GameObject prefab = prefabs[obj.Name];
-
-                                if (prefab != null)
-                                {
-                                    GameObject gameObject = UnityEngine.Object.Instantiate(prefab, new(i + 0.5F, j + 0.5F, 0F), Quaternion.Euler(0F, 0F, obj.Angle));
-
-                                    gameObject.transform.localScale = new(obj.Scale, obj.Scale);
-                                    gameObject.transform.SetParent(stageObject.transform);
-                                }
-                            }
+                            prefabs.Remove(name);
                         }
                     }
                 }
-
-                return stageObject;
             }
 
             /// <summary>
-            /// 生成されるステージ
+            /// アセットからプレハブをロードしてレジストリに登録する
             /// </summary>
-            [Serializable]
-            public class StageData
+            /// <param name="name"></param>
+            public void Load(string name)
             {
-                [Header("ID")]
-                [SerializeField] private string id = "";
-
-                [Header("最初に生成される確率")]
-                [SerializeField] private int firstWeight;
-
-                [Header("次に生成されるステージの確率")]
-                [SerializeField] private StageWeight[] weights;
-
-                [Header("オブジェクトデータ")]
-                [SerializeField] private ObjectData[] objects;
-
-                public StageData(string id, int firstWeight, StageWeight[] weights, ObjectData[] objects)
+                if (!string.IsNullOrEmpty(name) && !prefabs.ContainsKey(name))
                 {
-                    this.id = id;
-                    this.firstWeight = firstWeight;
-                    this.weights = weights;
-                    this.objects = objects;
-                }
-
-                /// <summary>
-                /// ID
-                /// </summary>
-                public string Id => id;
-
-                /// <summary>
-                /// 最初に生成される確率
-                /// </summary>
-                public int FirstWeight => firstWeight;
-
-                /// <summary>
-                /// 次に生成されるステージの確率
-                /// </summary>
-                public StageWeight[] Weights => weights;
-
-                /// <summary>
-                /// オブジェクトデータ
-                /// </summary>
-                public ObjectData[] Objects => objects;
-            }
-
-            /// <summary>
-            /// 生成されるGameObject
-            /// </summary>
-            [Serializable]
-            public class ObjectData
-            {
-                [Header("ソース")]
-                [SerializeField] private Color32 source;
-
-                [Header("名前")]
-                [SerializeField] private string name;
-
-                [Header("角度")]
-                [SerializeField] private float angle;
-
-                [Header("大きさ")]
-                [SerializeField] private float scale = 1F;
-
-                /// <summary>
-                /// ソース
-                /// </summary>
-                public Color32 Source => source;
-
-                /// <summary>
-                /// 名前
-                /// </summary>
-                public string Name => name;
-
-                /// <summary>
-                /// 角度
-                /// </summary>
-                public float Angle => angle;
-
-                /// <summary>
-                /// 大きさ
-                /// </summary>
-                public float Scale => scale;
-            }
-
-            /// <summary>
-            /// プレハブレジストリ
-            /// </summary>
-            private class PrefabRegistry
-            {
-                public const string PREFAB_LOCATION = "Prefabs/Object";
-
-                private readonly Dictionary<string, GameObject> prefabs = new();
-
-                public GameObject this[string name]
-                {
-                    get
-                    {
-                        GameObject prefab = null;
-
-                        if (prefabs.ContainsKey(name))
-                        {
-                            prefab = prefabs[name];
-                        }
-
-                        return prefab;
-                    }
-
-                    set
-                    {
-                        if (!string.IsNullOrEmpty(name))
-                        {
-                            if (value != null)
-                            {
-                                prefabs[name] = value;
-                            }
-                            else
-                            {
-                                prefabs.Remove(name);
-                            }
-                        }
-                    }
-                }
-
-                /// <summary>
-                /// アセットからプレハブをロードしてレジストリに登録する
-                /// </summary>
-                /// <param name="name"></param>
-                public void Load(string name)
-                {
-                    if (!string.IsNullOrEmpty(name) && !prefabs.ContainsKey(name))
-                    {
-                        this[name] = Resources.Load<GameObject>($"{PREFAB_LOCATION}/{name}");
-                    }
+                    this[name] = Resources.Load<GameObject>($"{PREFAB_LOCATION}/{name}");
                 }
             }
         }

@@ -8,14 +8,15 @@ namespace Stage
     /// </summary>
     public interface IStage
     {
+        public const int WIDTH = 32;
+
         /// <summary>
         /// ステージを生成確率に沿って選択する
         /// </summary>
         /// <param name="seed"></param>
         /// <returns></returns>
-        public static string ChooseStage(IStage stage, int seed)
+        public static string ChooseStage(StageWeight[] weights, int seed)
         {
-            StageWeight[] weights = stage.Weights();
             int totalWeight = weights != null ? weights.Sum(weight => weight != null ? weight.Weight : 0) : 0;
 
             if (totalWeight > 0)
@@ -55,15 +56,6 @@ namespace Stage
         /// </summary>
         /// <returns></returns>
         string Id();
-
-        /// <summary>
-        /// 幅
-        /// </summary>
-        /// <returns></returns>
-        float Width()
-        {
-            return 32F;
-        }
 
         /// <summary>
         /// このステージが最初に生成される確率

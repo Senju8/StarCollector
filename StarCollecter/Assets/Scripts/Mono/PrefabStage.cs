@@ -4,15 +4,12 @@ using UnityEngine;
 namespace Mono
 {
     /// <summary>
-    /// ステージの定義
+    /// プレハブステージ
     /// </summary>
-    public class StageDefinition : MonoBehaviour, IStage
+    public class PrefabStage : MonoBehaviour, IStage
     {
         [Header("ID")]
-        [SerializeField] private string id;
-
-        [Header("幅")]
-        [SerializeField] private float width = 32F;
+        [SerializeField] private string id = "";
 
         [Header("生成確率")]
         [SerializeField] private StageWeight[] weights;
@@ -27,11 +24,6 @@ namespace Mono
         public string Id()
         {
             return id;
-        }
-
-        public float Width()
-        {
-            return width;
         }
 
         public StageWeight[] Weights()

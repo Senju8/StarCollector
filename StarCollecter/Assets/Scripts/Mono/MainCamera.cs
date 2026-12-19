@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using Unity.VisualScripting;
 using UnityEngine;
 using Util;
 
@@ -57,9 +58,13 @@ namespace Mono
             // 移動
             Vector2 nextBasePos = basePos;
 
-            if (targetObject != null)
+            if (thrownObject != null && thrownObject.activeInHierarchy)
             {
-                nextBasePos = new(targetObject.transform.position.x, targetObject.transform.position.y);
+                nextBasePos = thrownObject.transform.position;
+            }
+            else if (targetObject != null)
+            {
+                nextBasePos = targetObject.transform.position;
             }
 
             basePos = Vector2.Lerp(oldBasePos, nextBasePos, moveProgress);
@@ -145,35 +150,27 @@ namespace Mono
             get { return targetObject; }
             set
             {
-                float step = 0F;
-
                 targetObject = null;
 
                 if (value != null && value != gameObject)
                 {
                     targetObject = value;
-                    step = Mathf.Clamp(1F - ((Vector2) targetObject.transform.position - basePos).sqrMagnitude, 0F, 1F);
 
                     if (thrownObject != null)
-                    {
-                        UnityEngine.Object.Destroy(thrownObject);
-                        thrownObject = null;
-                    }
+                        thrownObject.SetActive(false);
 
                     Debug.Log($"メインカメラの追従対象を{targetObject.name}に設定しました！");
                 }
 
-                Move(step);
+                Move();
             }
         }
 
-        private void Move(float step)
+        private void Move()
         {
-            step = Mathf.Clamp(step, 0F, 1F);
-
             moveState = true;
-            moveElapsedTime = moveDuration * step;
-            moveProgress = step;
+            moveElapsedTime = 0F;
+            moveProgress = 0F;
             oldBasePos = basePos;
         }
 
@@ -183,20 +180,19 @@ namespace Mono
         /// <param name="state"></param>
         public void Throw(Vector2 velocity = default)
         {
-            GameObject thrownObject = new("Thrown Camera");
+            thrownObject = thrownObject != null ? thrownObject : new("Thrown Camera");
 
             if (thrownObject != null)
             {
-                Rigidbody2D rb = thrownObject.AddComponent<Rigidbody2D>();
+                thrownObject.SetActive(true);
+
+                Rigidbody2D rb = thrownObject.GetOrAddComponent<Rigidbody2D>();
 
                 rb.linearDamping = 0;
                 rb.angularDamping = 0F;
                 rb.gravityScale = 0F;
                 rb.position = thrownObject.transform.position = basePos;
                 rb.linearVelocity = velocity * throwingSpeed;
-
-                TargetObject = thrownObject;
-                this.thrownObject = thrownObject;
             }
         }
 
