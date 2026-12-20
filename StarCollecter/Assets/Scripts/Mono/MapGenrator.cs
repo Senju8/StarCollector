@@ -1,7 +1,9 @@
 ﻿using Stage;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 using Util;
 
 namespace Mono
@@ -30,12 +32,7 @@ namespace Mono
         /// <summary>
         /// メインカメラ
         /// </summary>
-        private MainCamera camera;
-
-        /// <summary>
-        /// 生成範囲
-        /// </summary>
-        private Vector2 genArea;
+        private MainCamera mainCamera;
 
         /// <summary>
         /// ステージを登録する
@@ -50,6 +47,13 @@ namespace Mono
         {
             // ジェネレータ初期化
             generator.Initialize(registry, 0);
+
+            Register(new PixelStage(Utils.CreateSprite(32, 32, (texture, x, y, width, height) => new System.Random().NextDouble() < 0.125 ? Utils.Black : default),
+                new PixelStage.PixelStageData(
+                    "a",
+                    1,
+                    new StageWeight[] { new("a", 1) },
+                    new PixelStage.PixelObjectData[0])));
         }
 
         void Update()
@@ -57,31 +61,37 @@ namespace Mono
             float minX = -generationRange;
             float maxX = generationRange;
 
-            // カメラ取得
-            if (camera == null)
+            if (mainCamera != null)
             {
-                Utils.Invoke<MainCamera>(Camera.main.gameObject, c =>
+                if (mainCamera.gameObject == null)
                 {
-                    camera = c;
+                    mainCamera = null;
+                }
+                else if (Camera.main != null && Camera.main.gameObject == mainCamera.gameObject)
+                {
+                    // カメラの描画範囲
+                    float cameraRange = Camera.main.orthographicSize * Camera.main.aspect;
 
-                    if (camera.TargetObject != null)
+                    // カメラの追従対象
+                    if (mainCamera.TargetObject != null)
                     {
-                        float cameraPos = camera.transform.position.x;
-                        float targetPos = camera.TargetObject.transform.position.x;
+                        float cameraPos = mainCamera.transform.position.x;
+                        float targetPos = mainCamera.TargetObject.transform.position.x;
 
-                        minX += Mathf.Min(cameraPos, targetPos);
-                        maxX += Mathf.Max(cameraPos, targetPos);
+                        minX += Mathf.Min(cameraPos - cameraRange, targetPos);
+                        maxX += Mathf.Max(cameraPos + cameraRange, targetPos);
                     }
                     else
                     {
-                        minX += camera.transform.position.x;
-                        maxX += camera.transform.position.x;
+                        minX += mainCamera.transform.position.x - cameraRange;
+                        maxX += mainCamera.transform.position.x + cameraRange;
                     }
-                });
+                }
             }
-            else if (camera.gameObject != null)
+            else
             {
-                camera = null;
+                // メインカメラを取得する
+                Utils.Invoke<MainCamera>(Camera.main.gameObject, mc => mainCamera = mc);
             }
 
             generator.Generate(minX, maxX);
@@ -93,7 +103,7 @@ namespace Mono
         private class StageRegistry
         {
             private readonly Dictionary<string, IStage> stages = new();
-            private readonly List<StageWeight> firsts = new();
+            private readonly Dictionary<string, StageWeight> firsts = new();
 
             public IStage this[string id]
             {
@@ -120,7 +130,7 @@ namespace Mono
                             int weight = value.FirstWeight();
                             if (weight > 0)
                             {
-                                firsts.Add(new StageWeight(id, weight));
+                                firsts[id] = new(id, weight);
                             }
 
                             Debug.Log($"ステージ（id: {id}）を登録しました！");
@@ -128,6 +138,7 @@ namespace Mono
                         else
                         {
                             stages.Remove(id);
+                            firsts.Remove(id);
                             Debug.Log($"ステージ（id: {id}）を削除しました！");
                         }
                     }
@@ -141,21 +152,21 @@ namespace Mono
             /// <returns></returns>
             public string ChooseFirst(int seed)
             {
-                return IStage.ChooseStage(firsts.ToArray(), seed);
+                return IStage.ChooseStage(firsts.Values.ToArray(), seed);
             }
         }
 
         /// <summary>
         /// ステージジェネレータ
         /// </summary>
-        private class StageGenerator
+        private class StageGenerator : ICombinedTilemap
         {
             private readonly Queue<StageObject> queue = new();
 
             private StageRegistry registry;
             private System.Random random;
             private int seed;
-            private float genPos;
+            private float position;
 
             /// <summary>
             /// ジェネレータを初期化する
@@ -166,23 +177,23 @@ namespace Mono
             public void Initialize(StageRegistry registry, int seed)
             {
                 this.registry = registry;
-                this.random = new(seed);
+                this.random = new System.Random(seed);
                 this.seed = seed;
-                this.genPos = 0F;
+                this.position = 0F;
             }
 
             /// <summary>
-            /// 生成範囲内が埋まるまでステージを生成して範囲外のステージは破壊する
+            /// 生成範囲を埋め尽くすまでステージを生成して範囲外のステージは破壊する
             /// </summary>
             /// <param name="area"></param>
             public void Generate(float minX, float maxX)
             {
-                if (maxX - minX <= 0)
+                if (maxX - minX <= 0F)
                     return;
 
                 if (queue.Count <= 0)
                 {
-                    genPos = (minX + maxX) / 2F;
+                    position = (minX + maxX) / 2F;
                     Generate();
 
                     return;
@@ -190,13 +201,13 @@ namespace Mono
 
                 StageObject stageObject;
 
-                do
+                while (true)
                 {
+                    // 破壊
                     stageObject = queue.First();
 
-                    if (stageObject.GameObject == null || stageObject.GameObject.transform.position.x + IStage.WIDTH / 2F < minX)
+                    if (stageObject.GameObject == null || stageObject.GameObject.transform.position.x + IStage.WIDTH * IStage.OFFSET < minX)
                     {
-                        // 破壊
                         Destroy();
                         continue;
                     }
@@ -205,7 +216,7 @@ namespace Mono
                         // 生成
                         stageObject = queue.Last();
 
-                        if (stageObject.GameObject != null && stageObject.GameObject.transform.position.x + IStage.WIDTH / 2F < maxX)
+                        if (stageObject.GameObject != null && stageObject.GameObject.transform.position.x + IStage.WIDTH * IStage.OFFSET < maxX)
                         {
                             Generate();
                             continue;
@@ -214,7 +225,6 @@ namespace Mono
 
                     break;
                 }
-                while (true);
             }
 
             /// <summary>
@@ -227,13 +237,13 @@ namespace Mono
 
                 IStage stage = null;
                 Vector3 offset = Vector3.zero;
-                float delta = IStage.WIDTH / 2F;
-
+                float delta = IStage.WIDTH * IStage.OFFSET;
+                 
                 // 次のステージ
                 if (queue.Count > 0)
                 {
-                    stage = registry[IStage.ChooseStage(queue.Last().Stage.Weights(), seed)];
-                    offset = new(IStage.WIDTH / 2F, 0F, 0F);
+                    stage = registry[queue.Last().Choose(seed)];
+                    offset = new(IStage.WIDTH * IStage.OFFSET, 0F, 0F);
                     delta = IStage.WIDTH;
                 }
 
@@ -243,9 +253,9 @@ namespace Mono
                 // ステージ生成
                 if (stage != null)
                 {
-                    queue.Enqueue(StageObject.Generate(stage, new Vector3(genPos, 0F, 0F) + offset, seed));
-                    seed += new System.Random(seed).Next(8) + 1;
-                    genPos += delta;
+                    queue.Enqueue(stage.Generate(new Vector3(position, 0F, 0F) + offset, seed));
+                    seed = random.Next(65536);
+                    position += delta;
                 }
             }
 
@@ -260,55 +270,70 @@ namespace Mono
                 }
             }
 
-            /// <summary>
-            /// 生成されたステージ
-            /// </summary>
-            private class StageObject
+            public bool HasTile(float x, float y)
             {
-                private GameObject gameObject;
-                private IStage stage;
+                return GetTile(x, y) != null;
+            }
 
-                /// <summary>
-                /// GameObject
-                /// </summary>
-                public GameObject GameObject => gameObject;
+            public Tile GetTile(float x, float y)
+            {
+                Tile tile = null;
 
-                /// <summary>
-                /// ステージ
-                /// </summary>
-                public IStage Stage => stage;
+                StageObject stageObject = StageObject(x);
 
-                /// <summary>
-                /// ステージからGameObjectを生成しStageObjectを返す
-                /// </summary>
-                /// <param name="stage"></param>
-                /// <param name="position"></param>
-                /// <param name="seed"></param>
-                /// <returns></returns>
-                public static StageObject Generate(IStage stage, Vector3 position, int seed)
+                if (stageObject != null)
                 {
-                    return new(stage.Generate(position, seed), stage);
-                }
+                    Tilemap tilemap = stageObject.Tilemap;
 
-                private StageObject(GameObject gameObject, IStage stage)
-                {
-                    this.gameObject = gameObject;
-                    this.stage = stage;
-                }
-
-                /// <summary>
-                /// StageObjectを破壊する
-                /// </summary>
-                public void Destory()
-                {
-                    if (gameObject != null)
+                    if (tilemap != null)
                     {
-                        UnityEngine.Object.Destroy(gameObject);
+                        Vector3Int vec3i = new(
+                            (int)Math.Floor(x - stageObject.GameObject.transform.position.x),
+                            (int)Math.Floor(y - stageObject.GameObject.transform.position.y));
 
-                        gameObject = null;
-                        stage = null;
+                        if (tilemap.HasTile(vec3i))
+                        {
+                            tile = tilemap.GetTile(vec3i) as Tile;
+                        }
                     }
                 }
+
+                return tile;
+            }
+
+            public void SetTile(float x, float y, Tile tile)
+            {
+                StageObject stageObject = StageObject(x);
+
+                if (stageObject != null)
+                {
+                    Tilemap tilemap = stageObject.Tilemap;
+
+                    if (tilemap != null)
+                    {
+                        tilemap.SetTile(new(
+                            (int)Math.Floor(x - stageObject.GameObject.transform.position.x),
+                            (int)Math.Floor(y - stageObject.GameObject.transform.position.y)), tile);
+                    }
+                }
+            }
+
+            private StageObject StageObject(float position)
+            {
+                foreach (StageObject stageObject in queue)
+                {
+                    if (stageObject != null && stageObject.GameObject != null)
+                    {
+                        Vector2 area = stageObject.Area;
+
+                        if (position >= area.x && position <= area.y)
+                        {
+                            return stageObject;
+                        }
+                    }
+                }
+
+                return null;
             }
         }
     }

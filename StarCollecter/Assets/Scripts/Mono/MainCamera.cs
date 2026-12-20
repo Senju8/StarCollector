@@ -193,6 +193,8 @@ namespace Mono
                 rb.gravityScale = 0F;
                 rb.position = thrownObject.transform.position = basePos;
                 rb.linearVelocity = velocity * throwingSpeed;
+
+                Move();
             }
         }
 

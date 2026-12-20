@@ -1,5 +1,6 @@
 ﻿using Stage;
 using UnityEngine;
+using UnityEngine.Tilemaps;
 
 namespace Mono
 {
@@ -14,11 +15,12 @@ namespace Mono
         [Header("生成確率")]
         [SerializeField] private StageWeight[] weights;
 
-        public GameObject Generate(Vector3 position, int seed)
+        public StageObject Generate(Vector3 position, int seed)
         {
             GameObject stageObject = UnityEngine.Object.Instantiate(gameObject, position, Quaternion.identity);
+            Tilemap tilemap = stageObject.GetComponentInChildren<Tilemap>();
 
-            return stageObject;
+            return new StageObject(this, stageObject, tilemap);
         }
 
         public string Id()

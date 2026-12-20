@@ -1,8 +1,10 @@
-﻿using System;
+﻿using Registry;
+using System;
 using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Tilemaps;
+using Util;
 
 namespace Stage
 {
@@ -11,51 +13,28 @@ namespace Stage
     /// </summary>
     public class PixelStage : IStage
     {
-        private static readonly PrefabRegistry prefabs = new();
-
         private static readonly Color32 black = new(0, 0, 0, 255);
         private static readonly Tile stageTile;
 
-        private readonly StageData data;
+        private readonly PixelStageData stageData;
 
         private readonly Color32[] pixels;
         private readonly int width;
         private readonly int height;
 
-        private readonly Dictionary<Color32, ObjectData> objects = new();
+        private readonly Dictionary<Color32, PixelObjectData> objects = new();
 
         static PixelStage()
         {
             // マップタイル生成
-            Color32 color = Color.black ;
-            int width = 16;
-            int height = 16;
-
-            Texture2D texture = new(width, height);
-            Color32[] pixels = new Color32[width * height];
-
-            int length = pixels.Length;
-            for (int i = 0; i < length; ++i)
-            {
-                pixels[i] = color;
-            }
-
-            texture.SetPixels32(pixels);
-            texture.Apply();
-
-            stageTile = ScriptableObject.CreateInstance<Tile>();
-            stageTile.sprite = Sprite.Create(
-                texture,
-                new(0, 0, width, height),
-                new(0.5F, 0.5F),
-                16);
+            stageTile = Utils.CreateTile(16, 16, (texture, x, y, width, height) => Utils.Black);
         }
 
-        public PixelStage(Sprite stageSource, string stageData) : this(stageSource, JsonUtility.FromJson<StageData>(stageData)) { }
+        public PixelStage(Sprite stageSource, string stageData) : this(stageSource, JsonUtility.FromJson<PixelStageData>(stageData)) { }
 
-        public PixelStage(Sprite stageSource, StageData stageData)
+        public PixelStage(Sprite stageSource, PixelStageData stageData)
         {
-            data = stageData;
+            this.stageData = stageData;
 
             // ステージ情報初期化
             if (stageSource != null)
@@ -87,14 +66,14 @@ namespace Stage
             }
 
             // プレハブを登録する
-            if (data != null && data.Objects != null)
+            if (this.stageData != null && this.stageData.Objects != null)
             {
-                foreach (ObjectData obj in data.Objects)
+                foreach (PixelObjectData objectData in this.stageData.Objects)
                 {
-                    if (obj != null)
+                    if (objectData != null)
                     {
-                        prefabs.Load(obj.Name);
-                        objects[obj.Source] = obj;
+                        PrefabRegistry.Get(objectData.Name);
+                        objects[objectData.Source] = objectData;
                     }
                 }
             }
@@ -102,20 +81,20 @@ namespace Stage
 
         public string Id()
         {
-            return data != null ? data.Id : "";
+            return stageData != null ? stageData.Id : "";
         }
 
         public int FirstWeight()
         {
-            return data != null ? data.FirstWeight : 0;
+            return stageData != null ? stageData.FirstWeight : 0;
         }
 
         public StageWeight[] Weights()
         {
-            return data != null ? data.Weights : new StageWeight[0];
+            return stageData != null ? stageData.Weights : new StageWeight[0];
         }
 
-        public GameObject Generate(Vector3 position, int seed)
+        public StageObject Generate(Vector3 position, int seed)
         {
             GameObject stageObject = new(Id());
 
@@ -129,7 +108,7 @@ namespace Stage
             CompositeCollider2D ccol = tilemapObject.GetOrAddComponent<CompositeCollider2D>();
             Rigidbody2D rb = tilemapObject.GetOrAddComponent<Rigidbody2D>();
 
-            stageObject.transform.position = position + new Vector3(0F, -height / 2F);
+            stageObject.transform.position = position + new Vector3(0F, -height * IStage.OFFSET);
             gridObject.transform.SetParent(stageObject.transform, false);
             tilemapObject.transform.SetParent(gridObject.transform, false);
 
@@ -153,8 +132,8 @@ namespace Stage
                         // GameObject
                         if (objects.ContainsKey(pixel))
                         {
-                            ObjectData obj = objects[pixel];
-                            GameObject prefab = prefabs[obj.Name];
+                            PixelObjectData obj = objects[pixel];
+                            GameObject prefab = PrefabRegistry.Get(obj.Name);
 
                             if (prefab != null)
                             {
@@ -168,14 +147,14 @@ namespace Stage
                 }
             }
 
-            return stageObject;
+            return new(this, stageObject, tilemap);
         }
 
         /// <summary>
         /// 生成されるステージ
         /// </summary>
         [Serializable]
-        public class StageData
+        public class PixelStageData
         {
             [Header("ID")]
             [SerializeField] private string id = "";
@@ -187,9 +166,9 @@ namespace Stage
             [SerializeField] private StageWeight[] weights;
 
             [Header("オブジェクトデータ")]
-            [SerializeField] private ObjectData[] objects;
+            [SerializeField] private PixelObjectData[] objects;
 
-            public StageData(string id, int firstWeight, StageWeight[] weights, ObjectData[] objects)
+            public PixelStageData(string id, int firstWeight, StageWeight[] weights, PixelObjectData[] objects)
             {
                 this.id = id;
                 this.firstWeight = firstWeight;
@@ -215,14 +194,14 @@ namespace Stage
             /// <summary>
             /// オブジェクトデータ
             /// </summary>
-            public ObjectData[] Objects => objects;
+            public PixelObjectData[] Objects => objects;
         }
 
         /// <summary>
         /// 生成されるGameObject
         /// </summary>
         [Serializable]
-        public class ObjectData
+        public class PixelObjectData
         {
             [Header("ソース")]
             [SerializeField] private Color32 source;
@@ -236,7 +215,7 @@ namespace Stage
             [Header("大きさ")]
             [SerializeField] private float scale = 1F;
 
-            public ObjectData(Color32 source, string name, float angle, float scale)
+            public PixelObjectData(Color32 source, string name, float angle, float scale)
             {
                 this.source = source;
                 this.name = name;
@@ -263,58 +242,6 @@ namespace Stage
             /// 大きさ
             /// </summary>
             public float Scale => scale;
-        }
-
-        /// <summary>
-        /// プレハブレジストリ
-        /// </summary>
-        private class PrefabRegistry
-        {
-            public const string PREFAB_LOCATION = "Prefabs/Object";
-
-            private readonly Dictionary<string, GameObject> prefabs = new();
-
-            public GameObject this[string name]
-            {
-                get
-                {
-                    GameObject prefab = null;
-
-                    if (prefabs.ContainsKey(name))
-                    {
-                        prefab = prefabs[name];
-                    }
-
-                    return prefab;
-                }
-
-                set
-                {
-                    if (!string.IsNullOrEmpty(name))
-                    {
-                        if (value != null)
-                        {
-                            prefabs[name] = value;
-                        }
-                        else
-                        {
-                            prefabs.Remove(name);
-                        }
-                    }
-                }
-            }
-
-            /// <summary>
-            /// アセットからプレハブをロードしてレジストリに登録する
-            /// </summary>
-            /// <param name="name"></param>
-            public void Load(string name)
-            {
-                if (!string.IsNullOrEmpty(name) && !prefabs.ContainsKey(name))
-                {
-                    this[name] = Resources.Load<GameObject>($"{PREFAB_LOCATION}/{name}");
-                }
-            }
         }
     }
 }

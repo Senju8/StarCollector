@@ -8,7 +8,15 @@ namespace Stage
     /// </summary>
     public interface IStage
     {
+        /// <summary>
+        /// ステージの幅
+        /// </summary>
         public const int WIDTH = 32;
+
+        /// <summary>
+        /// ステージのオフセット
+        /// </summary>
+        public const float OFFSET = 0.5F;
 
         /// <summary>
         /// ステージを生成確率に沿って選択する
@@ -49,7 +57,7 @@ namespace Stage
         /// <param name="position"></param>
         /// <param name="seed"></param>
         /// <returns></returns>
-        GameObject Generate(Vector3 position, int seed);
+        StageObject Generate(Vector3 position, int seed);
 
         /// <summary>
         /// ID
