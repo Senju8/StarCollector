@@ -30,59 +30,6 @@ namespace Mono
         [Header("移動範囲（Y軸）")]
         [SerializeField] private float maxAltitude = 16F;
 
-        /// <summary>
-        /// 追従対象
-        /// </summary>
-        public GameObject TargetObject
-        {
-            get { return targetObject; }
-            set
-            {
-                targetObject = null;
-
-                if (value != null && value != gameObject && value != targetObject)
-                {
-                    targetObject = value;
-
-                    if (thrownObject != null)
-                        thrownObject.SetActive(false);
-
-                    Debug.Log($"メインカメラの追従対象を{targetObject.name}に設定しました！");
-                }
-
-                Move();
-            }
-        }
-
-        /// <summary>
-        /// 撮影対象
-        /// </summary>
-        public GameObject WatchObject
-        {
-            get { return watchObject; }
-            set
-            {
-                watchObject = null;
-
-                if (
-                    value != null &&
-                    value != gameObject &&
-                    value != watchObject &&
-                    value.TryGetComponent<Collider2D>(out var col))
-                {
-                    float height = Math.Abs(col.bounds.max.y - col.bounds.min.y);
-
-                    if (height > size)
-                    {
-                        watchObject = value;
-                        watchSize = size;
-
-                        Debug.Log($"メインカメラの撮影対象を{watchObject.name}に設定しました！");
-                    }
-                }
-            }
-        }
-
         private Vector2 oldBasePos;
         private Vector2 basePos;
 
@@ -368,12 +315,65 @@ namespace Mono
         }
 
         /// <summary>
-        /// 発射速度
+        /// 速度係数
         /// </summary>
         public Vector2 ThrowingSpeed
         {
             get { return throwingSpeed; }
             set { throwingSpeed = value; }
+        }
+
+        /// <summary>
+        /// 追従対象
+        /// </summary>
+        public GameObject TargetObject
+        {
+            get { return targetObject; }
+            set
+            {
+                targetObject = null;
+
+                if (value != null && value != gameObject && value != targetObject)
+                {
+                    targetObject = value;
+
+                    if (thrownObject != null)
+                        thrownObject.SetActive(false);
+
+                    Debug.Log($"メインカメラの追従対象を{targetObject.name}に設定しました！");
+                }
+
+                Move();
+            }
+        }
+
+        /// <summary>
+        /// 撮影対象
+        /// </summary>
+        public GameObject WatchObject
+        {
+            get { return watchObject; }
+            set
+            {
+                watchObject = null;
+
+                if (
+                    value != null &&
+                    value != gameObject &&
+                    value != watchObject &&
+                    value.TryGetComponent<Collider2D>(out var col))
+                {
+                    float height = Math.Abs(col.bounds.max.y - col.bounds.min.y);
+
+                    if (height > size)
+                    {
+                        watchObject = value;
+                        watchSize = size;
+
+                        Debug.Log($"メインカメラの撮影対象を{watchObject.name}に設定しました！");
+                    }
+                }
+            }
         }
     }
 }

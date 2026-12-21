@@ -255,9 +255,14 @@ namespace Mono
                 // ステージ生成
                 if (stage != null)
                 {
-                    queue.Enqueue(stage.Generate(new Vector3(position, 0F, 0F) + offset, seed));
-                    seed = random.Next(65536);
-                    position += delta;
+                    StageObject stageObject = stage.Generate(new Vector3(position, 0F, 0F) + offset, seed);
+
+                    if (stageObject != null)
+                    {
+                        queue.Enqueue(stageObject);
+                        seed = random.Next(65536);
+                        position += delta;
+                    }
                 }
             }
 

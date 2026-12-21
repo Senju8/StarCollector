@@ -1,7 +1,7 @@
-namespace Stage
+ï»¿namespace Stage
 {
     /// <summary>
-    /// TileCondition‚ÆTile‚ÌƒyƒA
+    /// TileConditionã¨Tileã®ãƒšã‚¢
     /// </summary>
     public class TileState
     {

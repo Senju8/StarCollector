@@ -156,7 +156,7 @@ namespace Stage
             TilemapRenderer renderer = tilemapObject.AddComponent<TilemapRenderer>();
             TilemapCollider2D tcol = tilemapObject.AddComponent<TilemapCollider2D>();
             CompositeCollider2D ccol = tilemapObject.AddComponent<CompositeCollider2D>();
-            Rigidbody2D rb = tilemapObject.AddComponent<Rigidbody2D>();
+            Rigidbody2D rb = tilemapObject.GetComponent<Rigidbody2D>();
 
             stageObject.transform.position = position + new Vector3(0F, -height * IStage.OFFSET);
             gridObject.transform.SetParent(stageObject.transform, false);

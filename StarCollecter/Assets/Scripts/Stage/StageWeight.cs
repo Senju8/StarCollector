@@ -1,10 +1,10 @@
-using System;
+ï»¿using System;
 using UnityEngine;
 
 namespace Stage
 {
     /// <summary>
-    /// ƒXƒe[ƒW‚ÌID‚Æd‚³‚ğ•Û‚·‚é
+    /// ã‚¹ãƒ†ãƒ¼ã‚¸ã®IDã¨é‡ã•ã‚’ä¿æŒã™ã‚‹
     /// </summary>
     [Serializable]
     public class StageWeight
@@ -12,7 +12,7 @@ namespace Stage
         [Header("ID")]
         [SerializeField] private string id;
 
-        [Header("d‚³")]
+        [Header("é‡ã•")]
         [SerializeField] private int weight;
 
         public StageWeight(string id, int weight)
@@ -27,7 +27,7 @@ namespace Stage
         public string Id => id;
 
         /// <summary>
-        /// d‚³
+        /// é‡ã•
         /// </summary>
         public int Weight => weight;
     }
