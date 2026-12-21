@@ -35,8 +35,10 @@ namespace Stage
 
                     if (prefab != null)
                     {
-                        GameObject gameObject = UnityEngine.Object.Instantiate(prefab, new(x + 0.5F, y + 0.5F, 0F), Quaternion.Euler(0F, 0F, data.Angle));
+                        GameObject gameObject = UnityEngine.Object.Instantiate(prefab, default, Quaternion.identity);
 
+                        gameObject.transform.localPosition = new(x + 0.5F, y + 0.5F, 0F);
+                        gameObject.transform.localEulerAngles = Quaternion.Euler(0F, 0F, data.Angle).eulerAngles;
                         gameObject.transform.localScale = new(data.Scale, data.Scale);
                         gameObject.transform.SetParent(parent.transform);
                     }
@@ -158,10 +160,6 @@ namespace Stage
             CompositeCollider2D ccol = tilemapObject.AddComponent<CompositeCollider2D>();
             Rigidbody2D rb = tilemapObject.GetComponent<Rigidbody2D>();
 
-            stageObject.transform.position = position + new Vector3(0F, -height * IStage.OFFSET);
-            gridObject.transform.SetParent(stageObject.transform, false);
-            tilemapObject.transform.SetParent(gridObject.transform, false);
-
             rb.bodyType = RigidbodyType2D.Static;
 
             // タイルとGameObjectを配置
@@ -185,6 +183,10 @@ namespace Stage
                     }
                 }
             }
+
+            stageObject.transform.localPosition = position + new Vector3(0F, -height * IStage.OFFSET);
+            gridObject.transform.SetParent(stageObject.transform, false);
+            tilemapObject.transform.SetParent(gridObject.transform, false);
 
             return new(this, stageObject, tilemap);
         }

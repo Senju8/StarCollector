@@ -30,6 +30,8 @@ namespace Registry
                 {
                     prefab = Resources.Load<GameObject>($"{PREFAB_LOCATION}/{path}");
 
+                    Debug.Log(prefab);
+
                     Set(path, prefab);
                 }
             }
