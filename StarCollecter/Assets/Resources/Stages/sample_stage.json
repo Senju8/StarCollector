@@ -18,7 +18,7 @@
     "objects": [
         {
             "source": { "r": 255, "g": 255, "b": 255, "a": 255 },
-            "name": "Block",
+            "name": "Enemy / Item / Star",
             "angle": 0.0,
             "scale": 1.0,
             "probability": 1.0
