@@ -1,0 +1,27 @@
+{
+    "id": "Stage A",
+    "firstWeight": 1,
+    "weights": [
+        {
+            "id": "Stage B",
+            "weight": 3
+        },
+        {
+            "id": "Stage C",
+            "weight": 5
+        },
+        {
+            "id": "Stage D",
+            "weight": 2
+        }
+    ],
+    "objects": [
+        {
+            "source": { "r": 255, "g": 255, "b": 255, "a": 255 },
+            "name": "Enemy / Item / Star",
+            "angle": 0.0,
+            "scale": 1.0,
+            "probability": 1.0
+        }
+    ]
+}

@@ -24,13 +24,74 @@ namespace Mono
         [Header("手ブレの大きさ")]
         [SerializeField] private Vector2 shakeScale = new(0.25F, 0.125F);
 
-        [Header("発射速度")]
+        [Header("速度係数")]
         [SerializeField] private Vector2 throwingSpeed = new(0.5F, 0.5F);
+
+        [Header("移動範囲（Y軸）")]
+        [SerializeField] private float maxAltitude = 16F;
+
+        /// <summary>
+        /// 追従対象
+        /// </summary>
+        public GameObject TargetObject
+        {
+            get { return targetObject; }
+            set
+            {
+                targetObject = null;
+
+                if (value != null && value != gameObject && value != targetObject)
+                {
+                    targetObject = value;
+
+                    if (thrownObject != null)
+                        thrownObject.SetActive(false);
+
+                    Debug.Log($"メインカメラの追従対象を{targetObject.name}に設定しました！");
+                }
+
+                Move();
+            }
+        }
+
+        /// <summary>
+        /// 撮影対象
+        /// </summary>
+        public GameObject WatchObject
+        {
+            get { return watchObject; }
+            set
+            {
+                watchObject = null;
+
+                if (
+                    value != null &&
+                    value != gameObject &&
+                    value != watchObject &&
+                    value.TryGetComponent<Collider2D>(out var col))
+                {
+                    float height = Math.Abs(col.bounds.max.y - col.bounds.min.y);
+
+                    if (height > size)
+                    {
+                        watchObject = value;
+                        watchSize = size;
+
+                        Debug.Log($"メインカメラの撮影対象を{watchObject.name}に設定しました！");
+                    }
+                }
+            }
+        }
 
         private Vector2 oldBasePos;
         private Vector2 basePos;
 
+        private float oldSize;
+        private float size;
+        private float watchSize;
+
         private GameObject targetObject;
+        private GameObject watchObject;
         private GameObject thrownObject;
 
         private bool moveState;
@@ -45,17 +106,28 @@ namespace Mono
         private float vibElapsedTime;
         private float vibProgress = 1F;
 
+        private bool resizeState;
+        private float resizeDuration = 1F;
+        private float resizeElapsedTime;
+        private float resizeProgress = 1F;
+
         private float cameraRangeScale = 1.25F;
+
+        private Camera camera;
 
         void Awake()
         {
+            // カメラ取得
+            TryGetComponent(out camera);
+
             // 初期化
             oldBasePos = basePos = transform.position;
+            oldSize = size = camera != null ? camera.orthographicSize : 5F;
         }
 
         void FixedUpdate()
         {
-            // 移動
+            // 追従
             Vector2 nextBasePos = basePos;
 
             if (thrownObject != null && thrownObject.activeInHierarchy)
@@ -113,10 +185,24 @@ namespace Mono
 
             // カメラ位置更新
             Vector2 cameraPos = basePos + shakePos + vibPos;
+            float height = Camera.main.orthographicSize;
 
-            transform.position = new(cameraPos.x, cameraPos.y, transform.position.z);
+            transform.position = new(cameraPos.x,
+                height <= maxAltitude ? Mathf.Clamp(cameraPos.y, -maxAltitude + height, maxAltitude - height) : 0F,
+                transform.position.z);
 
-            // カメラ状態更新
+            // カメラサイズ更新
+            if (watchObject != null && watchSize > size && CanWatchInViewport(8F))
+            {
+                Resize(watchSize);
+            }
+
+            if (camera != null)
+            {
+                camera.orthographicSize = Mathf.Lerp(oldSize, size, resizeProgress);
+            }
+
+            // カメラ状態経過
             if (moveState)
             {
                 moveElapsedTime += Time.fixedDeltaTime;
@@ -126,6 +212,18 @@ namespace Mono
                 {
                     moveState = false;
                     moveElapsedTime = moveDuration;
+                }
+            }
+
+            if (resizeState)
+            {
+                resizeElapsedTime += Time.fixedDeltaTime;
+                resizeProgress = resizeDuration > 0F ? Mathf.Clamp(Mathf.SmoothStep(0F, 1F, resizeElapsedTime / resizeDuration), 0F, 1F) : 1F;
+
+                if (resizeProgress >= 1F)
+                {
+                    resizeState = false;
+                    resizeElapsedTime = resizeDuration;
                 }
             }
 
@@ -142,36 +240,68 @@ namespace Mono
             }
         }
 
-        /// <summary>
-        /// カメラターゲット（追従対象）
-        /// </summary>
-        public GameObject TargetObject
-        {
-            get { return targetObject; }
-            set
-            {
-                targetObject = null;
-
-                if (value != null && value != gameObject)
-                {
-                    targetObject = value;
-
-                    if (thrownObject != null)
-                        thrownObject.SetActive(false);
-
-                    Debug.Log($"メインカメラの追従対象を{targetObject.name}に設定しました！");
-                }
-
-                Move();
-            }
-        }
-
         private void Move()
         {
             moveState = true;
             moveElapsedTime = 0F;
             moveProgress = 0F;
             oldBasePos = basePos;
+        }
+
+        private void Resize(float size)
+        {
+            if (camera != null && this.size != size)
+            {
+                resizeState = true;
+                resizeElapsedTime = 0F;
+                resizeProgress = 1F;
+                oldSize = camera.orthographicSize;
+                this.size = size;
+            }
+        }
+
+        /// <summary>
+        /// 追従対象がカメラに映っているかどうか
+        /// </summary>
+        /// <returns></returns>
+        public bool IsTargetInViewport()
+        {
+            return IsInViewport(targetObject);
+        }
+
+        /// <summary>
+        /// 撮影対象がカメラに映っているかどうか
+        /// </summary>
+        /// <param name="extraScale"></param>
+        /// <returns></returns>
+        public bool CanWatchInViewport(float extraScale)
+        {
+            return IsInViewport(watchObject, extraScale);
+        }
+
+        /// <summary>
+        /// GameObjectがカメラに映っているかどうか
+        /// </summary>
+        /// <param name="gameObject"></param>
+        /// <returns></returns>
+        public bool IsInViewport(GameObject gameObject, float extraScale = 1F)
+        {
+            if (gameObject != null && camera != null)
+            {
+                Vector3 vpPos = camera.WorldToViewportPoint(gameObject.transform.position);
+                float i = vpPos.x * 2F - 1F;
+                float j = vpPos.y * 2F - 1F;
+                float k = vpPos.z;
+
+                float scale = cameraRangeScale * extraScale;
+
+                return
+                    i >= -scale && i <= scale &&
+                    j >= -scale && j <= scale &&
+                    k > 0;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -208,27 +338,6 @@ namespace Mono
             vibDuration = Math.Max(0F, duration);
             vibElapsedTime = 0F;
             vibProgress = 0F;
-        }
-
-        public bool IsInCamera(GameObject gameObject)
-        {
-            if (gameObject != null)
-            {
-                if (this.gameObject.TryGetComponent<Camera>(out var camera))
-                {
-                    Vector3 vpPos = camera.WorldToViewportPoint(gameObject.transform.position);
-                    float i = vpPos.x * 2F - 1F;
-                    float j = vpPos.y * 2F - 1F;
-                    float k = vpPos.z;
-
-                    return
-                        i >= -cameraRangeScale && i <= cameraRangeScale &&
-                        j >= -cameraRangeScale && j <= cameraRangeScale &&
-                        k > 0;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>

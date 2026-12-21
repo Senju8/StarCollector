@@ -14,7 +14,7 @@ namespace Mono
     public class MapGenerator : MonoBehaviour
     {
         [Header("ステージ")]
-        [SerializeField] private GameObject[] stageObjects;
+        [SerializeField] private PixelStage.PixelStageAsset[] stages;
 
         [Header("生成範囲")]
         [SerializeField] private float generationRange = 256F;
@@ -40,7 +40,10 @@ namespace Mono
         /// <param name="stage"></param>
         public void Register(IStage stage)
         {
-            registry[stage.Id()] = stage;
+            if (stage != null)
+            {
+                registry[stage.Id()] = stage;
+            }
         }
 
         void Awake()
@@ -48,12 +51,11 @@ namespace Mono
             // ジェネレータ初期化
             generator.Initialize(registry, 0);
 
-            Register(new PixelStage(Utils.CreateSprite(32, 32, (texture, x, y, width, height) => new System.Random().NextDouble() < 0.125 ? Utils.Black : default),
-                new PixelStage.PixelStageData(
-                    "a",
-                    1,
-                    new StageWeight[] { new("a", 1) },
-                    new PixelStage.PixelObjectData[0])));
+            // ステージ登録
+            foreach (PixelStage.PixelStageAsset asset in stages)
+            {
+                Register(asset.Create());
+            }
         }
 
         void Update()
@@ -206,7 +208,7 @@ namespace Mono
                     // 破壊
                     stageObject = queue.First();
 
-                    if (stageObject.GameObject == null || stageObject.GameObject.transform.position.x + IStage.WIDTH * IStage.OFFSET < minX)
+                    if (stageObject.GameObject == null || stageObject.GameObject.transform.position.x + IStage.WIDTH < minX)
                     {
                         Destroy();
                         continue;
@@ -216,7 +218,7 @@ namespace Mono
                         // 生成
                         stageObject = queue.Last();
 
-                        if (stageObject.GameObject != null && stageObject.GameObject.transform.position.x + IStage.WIDTH * IStage.OFFSET < maxX)
+                        if (stageObject.GameObject != null && stageObject.GameObject.transform.position.x + IStage.WIDTH < maxX)
                         {
                             Generate();
                             continue;

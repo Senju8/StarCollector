@@ -236,9 +236,25 @@ PrefabInstance:
       propertyPath: generationRange
       value: 64
       objectReference: {fileID: 0}
+    - target: {fileID: 3807577548728412842, guid: 38cc5d91551679d4e9c9fb0afd5f0deb, type: 3}
+      propertyPath: stages.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3807577548728412842, guid: 38cc5d91551679d4e9c9fb0afd5f0deb, type: 3}
+      propertyPath: stages.Array.data[0].stage
+      value: 
+      objectReference: {fileID: 4334783836991956000, guid: daf4e601a9379834d93d4d8ba8f4abd1, type: 3}
+    - target: {fileID: 3807577548728412842, guid: 38cc5d91551679d4e9c9fb0afd5f0deb, type: 3}
+      propertyPath: stages.Array.data[0].definition
+      value: 
+      objectReference: {fileID: 4900000, guid: 89c8c511a1523974b8613a2b18445a86, type: 3}
     - target: {fileID: 7984195700445716372, guid: 38cc5d91551679d4e9c9fb0afd5f0deb, type: 3}
       propertyPath: m_Name
       value: Map Generator
+      objectReference: {fileID: 0}
+    - target: {fileID: 7984195700445716372, guid: 38cc5d91551679d4e9c9fb0afd5f0deb, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -283,7 +299,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8584993325302593554, guid: 836f844cafaa3b74aa9ada5bfa8c1321, type: 3}
       propertyPath: orthographic size
-      value: 5
+      value: 8
       objectReference: {fileID: 0}
     - target: {fileID: 8693902864332675902, guid: 836f844cafaa3b74aa9ada5bfa8c1321, type: 3}
       propertyPath: m_LocalPosition.x

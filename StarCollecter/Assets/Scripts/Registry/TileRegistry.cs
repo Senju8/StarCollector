@@ -11,6 +11,11 @@ namespace Registry
     {
         private static readonly Dictionary<string, Tile> tiles = new();
 
+        public static bool Has(string path)
+        {
+            return !string.IsNullOrEmpty(path) && tiles.ContainsKey(path);
+        }
+
         /// <summary>
         /// タイルを取得する
         /// </summary>

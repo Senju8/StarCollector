@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 2459786739085306383}
   - component: {fileID: 3807577548728412842}
   m_Layer: 0
-  m_Name: Map
+  m_Name: Map Generator
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
