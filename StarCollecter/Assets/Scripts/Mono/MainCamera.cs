@@ -187,11 +187,13 @@ namespace Mono
             }
         }
 
-        private void Move()
+        private void Move(float step = 0F)
         {
+            step = Math.Clamp(step, 0F, 1F);
+
             moveState = true;
-            moveElapsedTime = 0F;
-            moveProgress = 0F;
+            moveElapsedTime = moveDuration * step;
+            moveProgress = step;
             oldBasePos = basePos;
         }
 
@@ -271,7 +273,7 @@ namespace Mono
                 rb.position = thrownObject.transform.position = basePos;
                 rb.linearVelocity = velocity * throwingSpeed;
 
-                Move();
+                Move(1F);
             }
         }
 

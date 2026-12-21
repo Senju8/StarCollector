@@ -135,13 +135,13 @@ namespace Mono
                                 firsts[id] = new(id, weight);
                             }
 
-                            Debug.Log($"ステージ（id: {id}）を登録しました！");
+                            Debug.Log($"ステージ（ID: {id}）を登録しました！");
                         }
                         else
                         {
                             stages.Remove(id);
                             firsts.Remove(id);
-                            Debug.Log($"ステージ（id: {id}）を削除しました！");
+                            Debug.Log($"ステージ（ID: {id}）を削除しました！");
                         }
                     }
                 }

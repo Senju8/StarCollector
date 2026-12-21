@@ -287,7 +287,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3457254812160379386, guid: 836f844cafaa3b74aa9ada5bfa8c1321, type: 3}
       propertyPath: throwingSpeed.x
-      value: 0.5
+      value: 0.75
       objectReference: {fileID: 0}
     - target: {fileID: 3457254812160379386, guid: 836f844cafaa3b74aa9ada5bfa8c1321, type: 3}
       propertyPath: throwingSpeed.y
