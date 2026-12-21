@@ -161,7 +161,7 @@ namespace Mono
         /// <summary>
         /// ステージジェネレータ
         /// </summary>
-        private class StageGenerator : ICombinedTilemap
+        private class StageGenerator : ICombinedStage
         {
             private readonly Queue<StageObject> queue = new();
 
