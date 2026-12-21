@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
+using Util;
 
 namespace Registry
 {
@@ -8,7 +10,7 @@ namespace Registry
     /// </summary>
     public static class SpriteRegistry
     {
-        public const string TEXTURE_LOCATION = "Textures";
+        public const string SPRITE_LOCATION = "Sprites";
 
         private static readonly Dictionary<string, Sprite> sprites = new();
 
@@ -32,7 +34,7 @@ namespace Registry
         /// スプライトを登録する
         /// </summary>
         /// <param name="path"></param>
-        /// <param name="prefab"></param>
+        /// <param name="sprite"></param>
         public static void Set(string path, Sprite sprite)
         {
             if (!string.IsNullOrEmpty(path))
@@ -51,17 +53,15 @@ namespace Registry
         /// <summary>
         /// スプライトをアセットからロードして登録する
         /// </summary>
-        /// <param name="path"></param>
+        /// <param name="state"></param>
         /// <returns></returns>
         public static bool Load(string path)
         {
-            Texture texture = Resources.Load<Texture>($"{TEXTURE_LOCATION}/{path}");
-
-            if (texture is Texture2D texture2D)
+            if (!string.IsNullOrEmpty(path) && Resources.Load<Texture>($"{SPRITE_LOCATION}/{path}") is Texture2D texture)
             {
                 Set(path, Sprite.Create(
-                    texture2D,
-                    new(0, 0, texture2D.width, texture2D.height),
+                    texture,
+                    new(0, 0, texture.width, texture.height),
                     new(0.5F, 0.5F),
                     16F));
 
@@ -70,7 +70,5 @@ namespace Registry
 
             return false;
         }
-
-        public delegate Color32 Editor(Texture2D texture2D, int x, int y);
     }
 }

@@ -41,6 +41,12 @@ namespace Mono
         private GameObject watchObject;
         private GameObject thrownObject;
 
+        private bool stopState;
+        private float stopDuration = 1F;
+        private float stopElapsedTime;
+        private float stopProgress = 1F;
+        private Vector2 stopPos;
+
         private bool moveState;
         private float moveDuration = 1F;
         private float moveElapsedTime;
@@ -87,6 +93,12 @@ namespace Mono
             }
 
             basePos = Vector2.Lerp(oldBasePos, nextBasePos, moveProgress);
+
+            // 停止
+            if (stopState)
+            {
+                basePos = Vector2.Lerp(stopPos, basePos, stopProgress);
+            }
 
             // 手ブレ
             Vector2 shakePos = Vector2.zero;
@@ -149,7 +161,19 @@ namespace Mono
                 camera.orthographicSize = Mathf.Lerp(oldSize, size, resizeProgress);
             }
 
-            // カメラ状態経過
+            // カメラ状態更新
+            if (stopState)
+            {
+                stopElapsedTime += Time.fixedDeltaTime;
+                stopProgress = stopDuration > 0F ? Mathf.Clamp(stopElapsedTime / stopDuration, 0F, 1F) : 1F;
+
+                if (stopProgress >= 1F)
+                {
+                    stopState = false;
+                    stopElapsedTime = stopDuration;
+                }
+            }
+
             if (moveState)
             {
                 moveElapsedTime += Time.fixedDeltaTime;
@@ -185,6 +209,19 @@ namespace Mono
                     vibElapsedTime = vibDuration;
                 }
             }
+        }
+
+        /// <summary>
+        /// カメラを現在位置で一瞬だけ止める
+        /// </summary>
+        /// <param name="duration"></param>
+        public void Stop(float duration = 1F)
+        {
+            stopState = true;
+            stopDuration = duration;
+            stopElapsedTime = 0F;
+            stopProgress = 0F;
+            stopPos = basePos;
         }
 
         private void Move(float step = 0F)

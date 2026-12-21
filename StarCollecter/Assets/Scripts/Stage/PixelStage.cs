@@ -5,6 +5,7 @@ using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Tilemaps;
 using Util;
+using static Unity.VisualScripting.Member;
 
 namespace Stage
 {
@@ -13,61 +14,21 @@ namespace Stage
     /// </summary>
     public class PixelStage : IStage
     {
-        private static readonly TileSpawner tileSpawner;
-        private static readonly PrefabSpawner prefabSpawner;
-
         private readonly PixelStageData stageData;
+
+        private readonly PixelObjectData[] dataSet;
+        private readonly Tile[] tiles;
 
         private readonly int width;
         private readonly int height;
-
-        private readonly object[] fragments;
-
-        static PixelStage()
-        {
-            // スポナー生成
-            tileSpawner = (tilemap, tile, x, y) => tilemap.SetTile(new Vector3Int(x, y, 0), tile);
-            prefabSpawner = (data, x, y, random, parent) =>
-            {
-                if (random.NextDouble() <= data.Probability)
-                {
-                    GameObject prefab = PrefabRegistry.Get(data.Name);
-
-                    if (prefab != null)
-                    {
-                        GameObject gameObject = UnityEngine.Object.Instantiate(prefab, default, Quaternion.identity);
-
-                        gameObject.transform.localPosition = new(x + 0.5F, y + 0.5F, 0F);
-                        gameObject.transform.localEulerAngles = Quaternion.Euler(0F, 0F, data.Angle).eulerAngles;
-                        gameObject.transform.localScale = new(data.Scale, data.Scale);
-                        gameObject.transform.SetParent(parent.transform);
-                    }
-                }
-            };
-        }
 
         public PixelStage(Sprite stageSource, string stageData) : this(stageSource, JsonUtility.FromJson<PixelStageData>(stageData)) { }
 
         public PixelStage(Sprite stageSource, PixelStageData stageData)
         {
-            Dictionary<Color32, PixelObjectData> dataSet = new();
-
             this.stageData = stageData;
 
-            // プレハブを登録する
-            if (this.stageData != null && this.stageData.Objects != null)
-            {
-                foreach (PixelObjectData data in this.stageData.Objects)
-                {
-                    if (data != null)
-                    {
-                        PrefabRegistry.Get(data.Name);
-                        dataSet[data.Source] = data;
-                    }
-                }
-            }
-
-            // オブジェクト生成
+            // ステージ初期化
             if (stageSource != null)
             {
                 Texture2D texture = stageSource.texture;
@@ -75,59 +36,71 @@ namespace Stage
                 width = IStage.WIDTH;
                 height = stageSource.texture.height;
 
-                fragments = new object[width * height];
+                tiles = new Tile[width * height];
 
+                int sw = texture.width;
+                int rw = Mathf.Clamp(sw, 1, width);
+                int oi = width - rw; // 0 以上 width 未満
+
+                // プレハブを登録する
+                List<PixelObjectData> dataList = new();
+
+                if (this.stageData != null && this.stageData.Objects != null)
+                {
+                    foreach (PixelObjectData data in this.stageData.Objects)
+                    {
+                        if (data != null)
+                        {
+                            PrefabRegistry.Load(data.Name);
+
+                            if (PrefabRegistry.Has(data.Name))
+                            {
+                                dataList.Add(data);
+                            }
+                        }
+                    }
+                }
+
+                // オブジェクトデータ初期化
+                dataSet = dataList.ToArray();
+
+                // タイル初期化
                 if (texture.isReadable)
                 {
                     Color32[] pixels = texture.GetPixels32();
-                    int sw = texture.width;
-                    int rw = Mathf.Clamp(sw, 1, width);
-                    int oi = width - rw; // 0 以上 width 未満
-
                     Color32 pixel;
-                    int index;
 
                     for (int j = 0; j < height; ++j)
                     {
                         for (int i = 0; i < rw; ++i)
                         {
                             pixel = pixels[i + j * sw];
-                            index = oi + i + j * width;
 
                             if (pixel.a == 0)
                                 continue;
 
-                            if (!dataSet.ContainsKey(pixel))
-                            {
-                                // タイル
-                                string path = pixel.ToString();
+                            string path = pixel.ToString();
 
-                                // タイル登録
-                                if (!TileRegistry.Has(path))
-                                {
-                                    TileRegistry.Set(path, Utils.CreateTile(16, 16, (texture, x, y, width, height) => pixel));
-                                }
-
-                                fragments[index] = TileRegistry.Get(path);
-                            }
-                            else
+                            // タイル登録
+                            if (!TileRegistry.Has(path))
                             {
-                                // GameObject
-                                fragments[index] = dataSet[pixel];
+                                TileRegistry.Set(path, Utils.CreateTile(16, 16, (texture, x, y, width, height) => pixel));
                             }
+
+                            tiles[oi + i + j * width] = TileRegistry.Get(path);
                         }
                     }
                 }
                 else
                 {
-                    Debug.Log($"テクスチャの読み取りが許可されていないためステージを生成できませんでした…（ID: {this.stageData?.Id}）");
+                    Debug.Log($"テクスチャの読み取りが許可されていないため地形を生成できませんでした…（ID: {this.stageData?.Id}）");
                 }
             }
             else
             {
                 width = IStage.WIDTH;
                 height = 32;
-                fragments = new TileSpawner[width * height];
+                tiles = new Tile[width * height];
             }
         }
 
@@ -165,21 +138,41 @@ namespace Stage
             // タイルとGameObjectを配置
             System.Random random = new(seed);
 
-            object fragment;
+            Tile tile;
 
-            for (int j = 0; j < height; ++j)
+            if (tiles != null)
             {
-                for (int i = 0; i < width; ++i)
+                for (int j = 0; j < height; ++j)
                 {
-                    fragment = fragments[i + j * width];
+                    for (int i = 0; i < width; ++i)
+                    {
+                        tile = tiles[i + j * width];
 
-                    if (fragment is Tile tile)
-                    {
-                        tileSpawner.Invoke(tilemap, tile, i, j);
+                        if (tile != null)
+                        {
+                            tilemap.SetTile(new Vector3Int(i, j, 0), tile);
+                        }
                     }
-                    else if (fragment is PixelObjectData data)
+                }
+            }
+
+            if (dataSet != null)
+            {
+                foreach (PixelObjectData data in dataSet)
+                {
+                    if (data != null && random.NextDouble() <= data.Probability)
                     {
-                        prefabSpawner.Invoke(data, i, j, random, stageObject);
+                        GameObject prefab = PrefabRegistry.Get(data.Name);
+
+                        if (prefab != null)
+                        {
+                            GameObject gameObject = UnityEngine.Object.Instantiate(prefab, default, Quaternion.identity);
+
+                            gameObject.transform.localPosition = new(data.Position.x + 0.5F, data.Position.y + 0.5F, 0F);
+                            gameObject.transform.localEulerAngles = Quaternion.Euler(0F, 0F, data.Rotation).eulerAngles;
+                            gameObject.transform.localScale = new(data.Scale, data.Scale);
+                            gameObject.transform.SetParent(stageObject.transform);
+                        }
                     }
                 }
             }
@@ -273,14 +266,14 @@ namespace Stage
         [Serializable]
         public class PixelObjectData
         {
-            [Header("ソースカラー")]
-            [SerializeField] private Color32 source;
-
             [Header("名前")]
             [SerializeField] private string name;
 
+            [Header("位置")]
+            [SerializeField] private Vector2Int position;
+
             [Header("角度")]
-            [SerializeField] private float angle;
+            [SerializeField] private float rotation;
 
             [Header("大きさ")]
             [SerializeField] private float scale = 1F;
@@ -288,19 +281,13 @@ namespace Stage
             [Header("生成確率")]
             [SerializeField] private double probability = 1D;
 
-            public PixelObjectData(Color32 source, string name, float angle = 0F, float scale = 1F, double probability = 1D)
+            public PixelObjectData(string name, Vector2Int position, float rotation = 0F, float scale = 1F, double probability = 1D)
             {
-                this.source = source;
                 this.name = name;
-                this.angle = angle;
+                this.rotation = rotation;
                 this.scale = scale;
                 this.probability = probability;
             }
-
-            /// <summary>
-            /// ソースカラー
-            /// </summary>
-            public Color32 Source => source;
 
             /// <summary>
             /// 名前
@@ -308,9 +295,14 @@ namespace Stage
             public string Name => name;
 
             /// <summary>
+            /// 位置
+            /// </summary>
+            public Vector2Int Position => position;
+
+            /// <summary>
             /// 角度
             /// </summary>
-            public float Angle => angle;
+            public float Rotation => rotation;
 
             /// <summary>
             /// 大きさ
@@ -322,8 +314,5 @@ namespace Stage
             /// </summary>
             public double Probability => probability;
         }
-
-        private delegate void TileSpawner(Tilemap tilemap, Tile tile, int x, int y);
-        private delegate void PrefabSpawner(PixelObjectData data, int x, int y, System.Random random, GameObject parent);
     }
 }

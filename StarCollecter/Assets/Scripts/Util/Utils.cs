@@ -105,7 +105,34 @@ namespace Util
         {
             if (sprite != null)
             {
-                Texture2D texture = sprite.texture;
+                EditTexture(sprite.texture, range, fragments);
+            }
+
+            return sprite;
+        }
+
+        /// <summary>
+        /// テクスチャを編集する
+        /// </summary>
+        /// <param name="texture"></param>
+        /// <param name="fragments"></param>
+        /// <returns></returns>
+        public static Texture2D EditTexture(Texture2D texture, params Fragment[] fragments)
+        {
+            return EditTexture(texture, default, fragments);
+        }
+
+        /// <summary>
+        /// テクスチャを編集する
+        /// </summary>
+        /// <param name="texture"></param>
+        /// <param name="range"></param>
+        /// <param name="fragments"></param>
+        /// <returns></returns>
+        public static Texture2D EditTexture(Texture2D texture, RectInt range, params Fragment[] fragments)
+        {
+            if (texture != null && texture.isReadable)
+            {
                 int width = texture.width;
                 int height = texture.height;
 
@@ -145,7 +172,7 @@ namespace Util
                 texture.Apply();
             }
 
-            return sprite;
+            return texture;
         }
 
         /// <summary>

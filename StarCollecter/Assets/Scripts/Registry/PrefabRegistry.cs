@@ -13,6 +13,16 @@ namespace Registry
         private static readonly Dictionary<string, GameObject> prefabs = new();
 
         /// <summary>
+        /// プレハブが登録されているかどうか
+        /// </summary>
+        /// <param name="path"></param>
+        /// <returns></returns>
+        public static bool Has(string path)
+        {
+            return Get(path) != null;
+        }
+
+        /// <summary>
         /// プレハブを取得する
         /// </summary>
         /// <param name="path"></param>
@@ -20,18 +30,9 @@ namespace Registry
         {
             GameObject prefab = null;
 
-            if (!string.IsNullOrEmpty(path))
+            if (!string.IsNullOrEmpty(path) && prefabs.ContainsKey(path))
             {
-                if (prefabs.ContainsKey(path))
-                {
-                    prefab = prefabs[path];
-                }
-                else
-                {
-                    prefab = Resources.Load<GameObject>($"{PREFAB_LOCATION}/{path}");
-
-                    Set(path, prefab);
-                }
+                prefab = prefabs[path];
             }
 
             return prefab;
@@ -54,6 +55,18 @@ namespace Registry
                 {
                     prefabs.Remove(path);
                 }
+            }
+        }
+
+        /// <summary>
+        /// アセットからプレハブをロードして登録する
+        /// </summary>
+        /// <param name="path"></param>
+        public static void Load(string path)
+        {
+            if (!string.IsNullOrEmpty(path) && !prefabs.ContainsKey(path))
+            {
+                Set(path, Resources.Load<GameObject>($"{PREFAB_LOCATION}/{path}"));
             }
         }
     }

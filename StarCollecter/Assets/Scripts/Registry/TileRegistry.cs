@@ -75,12 +75,16 @@ namespace Registry
         /// </summary>
         /// <param name="path"></param>
         /// <param name="spritePath"></param>
-        public static void Load(string path, string spritePath)
+        public static bool Load(string path, string spritePath)
         {
             if (SpriteRegistry.Load(spritePath))
             {
                 Set(path, SpriteRegistry.Get(spritePath));
+
+                return true;
             }
+
+            return false;
         }
     }
 }
